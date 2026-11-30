@@ -130,6 +130,11 @@ const RULE_DESCRIPTIONS: Record<VulnerabilityType, { name: string; description: 
     description: "The whole request body is written to the database, so the caller can set fields such as role, isAdmin or price.",
     helpUri: "https://cwe.mitre.org/data/definitions/915.html",
   },
+  "sensitive-data-exposure": {
+    name: "Sensitive data in the response",
+    description: "A database entity with a password hash or personal number is sent to the client as it is.",
+    helpUri: "https://cwe.mitre.org/data/definitions/201.html",
+  },
   "prototype-pollution": {
     name: "Prototype pollution",
     description: "Request data is deep-merged or used as a key of a nested assignment, so a body with __proto__ changes every object.",

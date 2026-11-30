@@ -36,6 +36,7 @@ export const RULE_IDS: readonly VulnerabilityType[] = [
   "exposed-files",
   "vulnerable-dependency",
   "mass-assignment",
+  "sensitive-data-exposure",
   "prototype-pollution",
   "webhook-signature",
   "insecure-token-storage",

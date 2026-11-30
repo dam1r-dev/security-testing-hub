@@ -5,6 +5,7 @@ import { applyInlineSuppressions } from "../suppress";
 import { Finding, ScanResult } from "../types";
 import { analyzeFirebaseRules, analyzeRealtimeDatabaseRules } from "./firebase-rules";
 import { SqlFile, analyzeSupabaseSql } from "./supabase-sql";
+import { SPRING_CONFIG_FILE, analyzeSpringConfig } from "./java-config";
 
 /**
  * Finds and checks the files that are not source code but decide who can read your data:
@@ -73,6 +74,8 @@ interface Candidates {
   sql: string[];
   rules: string[];
   rtdb: string[];
+  /** Spring Boot settings files. */
+  spring: string[];
   /** Application source files, to see whether the app ships the Supabase anon key to browsers. */
   source: string[];
 }
@@ -97,7 +100,7 @@ function anonKeyShipped(sources: string[]): boolean | undefined {
 }
 
 function collect(root: string, skipDirs: Set<string>, isIgnored: (relative: string) => boolean): Candidates {
-  const found: Candidates = { sql: [], rules: [], rtdb: [], source: [] };
+  const found: Candidates = { sql: [], rules: [], rtdb: [], spring: [], source: [] };
   const stack = [root];
   while (stack.length > 0) {
     const current = stack.pop() as string;
@@ -114,6 +117,7 @@ function collect(root: string, skipDirs: Set<string>, isIgnored: (relative: stri
         if (!skipDirs.has(entry.name) && !entry.name.startsWith(".")) stack.push(full);
       } else if (entry.isFile()) {
         if (/\.sql$/i.test(entry.name)) found.sql.push(full);
+        else if (SPRING_CONFIG_FILE.test(entry.name)) found.spring.push(full);
         else if (/\.rules$/i.test(entry.name)) found.rules.push(full);
         else if (/\.rules\.json$/i.test(entry.name) || entry.name === "database.rules.json") found.rtdb.push(full);
         else if (/\.(?:[cm]?[jt]sx?|vue|svelte)$/i.test(entry.name) && found.source.length < MAX_SOURCE_FILES) found.source.push(full);
@@ -171,6 +175,16 @@ export function scanBackendConfigs(root: string, skipDirs: Set<string>, isIgnore
     if (text === undefined) continue;
     texts.set(file, text);
     addFindings(file, analyzeRealtimeDatabaseRules(text, file));
+  }
+
+  // Spring Boot settings: listed only when something in them is reported.
+  for (const file of candidates.spring) {
+    const text = read(file);
+    if (text === undefined) continue;
+    const findings = analyzeSpringConfig(text, file);
+    if (findings.length === 0) continue;
+    texts.set(file, text);
+    addFindings(file, findings);
   }
 
   for (const file of [...texts.keys()].sort()) {

@@ -7,6 +7,7 @@ import { ProjectContext } from "../taint/project";
 import { argumentsOf, callInfo, carriedBy, hasRoots, rootsOf, trackTaint } from "./engine";
 import { JavaProject } from "./project";
 import { hardeningFindings, secretFindings } from "./hardening";
+import { accessFindings } from "./access";
 import { XSS_MESSAGE, redirectTarget, sinksOf } from "./sinks";
 
 /**
@@ -173,6 +174,8 @@ export class JavaAnalyzer implements Analyzer {
     const developmentFile = DEVELOPMENT_FILE.test(filePath.split(/[/\\]/).slice(-3).join("/"));
     for (const finding of hardeningFindings(root, text, filePath, developmentFile)) add(finding);
     for (const finding of secretFindings(root, text, filePath)) add(finding);
+    // 3. Who may call what in Spring controllers.
+    if (!developmentFile) for (const finding of accessFindings(parsed, filePath, context ?? ProjectContext.forSingleFile(filePath, parsed))) add(finding);
     return findings;
   }
 }

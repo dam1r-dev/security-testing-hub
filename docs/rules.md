@@ -339,6 +339,28 @@ decides) are left alone. Role gates (`role === "admin"`) are not an ownership qu
 **Prisma:** `prisma.$queryRawUnsafe(...)` and `$executeRawUnsafe(...)` are SQL sinks. `$queryRaw` / `$executeRaw` as a tagged template
 (`$queryRaw\`... ${id}\``) bind their values and are not reported; called with a string built by hand they are.
 
+## `sensitive-data-exposure` (high) — pattern match, Java
+
+A Spring controller sends a database entity (`@Entity` / `@Document`) as it is, and the entity has a field such as `passwordHash`, `password`,
+`salt`, `iin`, `ssn`, `cardNumber`, `apiKey` or `resetToken`: the return type (`User`, `List<User>`, `ResponseEntity<User>`) or
+`ResponseEntity.ok(user)` / `Map.of("user", user)`.
+
+- Not reported: a DTO, a field marked `@JsonIgnore` / `@JsonProperty(access = WRITE_ONLY)` or listed in `@JsonIgnoreProperties`.
+
+## Java: access control in Spring controllers
+
+Heuristics, reported with medium confidence. A check made in a filter, an interceptor or an aspect is not seen.
+
+| Rule | Reported when |
+|---|---|
+| `idor` | a `@PathVariable` id goes to a repository or service call and nothing in the method, its annotations or the called helper looks at who is asking (Spring Security projects; admin and `/public` routes are left to other rules) |
+| `broken-access-control` | an `/admin` route has no `@PreAuthorize` / `@Secured`, no role check in the method, and the security configuration has no `hasRole` rule for it |
+| `mass-assignment` | `objectMapper.readerForUpdating(entity)`, `BeanUtils.copyProperties(body, entity)` or saving an `@RequestBody` entity |
+| `missing-rate-limit` | a POST sign-in route checks a password and no limiter or failed-attempt counter appears in the project |
+| `missing-security-headers` | `headers(h -> h.disable())` |
+| `debug-endpoint` | the H2 console under `permitAll()`, or `spring.h2.console.settings.web-allow-others=true` |
+| `debug-mode` | `server.error.include-stacktrace=always` in `application.properties` / `.yml` (development profiles are skipped) |
+
 ## `mass-assignment` (medium) — pattern match
 
 The WHOLE request body (`req.body`, `await request.json()`, `readBody(event)`, a variable holding one, `{ ...body }`, `Object.fromEntries(formData)`)

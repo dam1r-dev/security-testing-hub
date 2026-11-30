@@ -134,6 +134,14 @@ export function hardeningFindings(root: SyntaxNode, text: string, filePath: stri
     if (!isNew && name === "permitAll" && /(?:anyRequest\(\)|requestMatchers\("\/\*\*"\)|antMatchers\("\/\*\*"\)|authorizeRequests\(\)\.anyRequest\(\))$/.test(receiver) && !developmentFile) {
       make("broken-access-control", "medium", call, "anyRequest().permitAll() leaves every route open, including the ones that change or read private data. List the public routes explicitly and require authentication (anyRequest().authenticated()) for the rest.", "low");
     }
+    // Spring Security: headers(h -> h.disable()), headers().disable()
+    if (!isNew && !developmentFile && ((name === "disable" && /(?:^|\.)headers\(\)$/.test(receiver)) || (name === "headers" && args.some((a) => /^\(?\s*(\w+)\s*\)?\s*->\s*\{?\s*\1\.disable\(\)|::disable$/.test(a.text))))) {
+      make("missing-security-headers", "medium", call, "Spring Security's response headers are switched off (X-Frame-Options, X-Content-Type-Options, Cache-Control, HSTS). Keep the defaults and add a Content-Security-Policy.");
+    }
+    // Spring Security: the H2 console open without sign-in
+    if (!isNew && name === "permitAll" && /(?:toH2Console\(\)|"\/h2-console[^"]*"\)*)\)$/.test(receiver) && !developmentFile) {
+      make("debug-endpoint", "high", call, "The H2 database console is open without sign-in: whoever reaches it can read and change the database. Remove the permitAll() rule and disable the console outside your own machine.");
+    }
     // CORS: every origin, with credentials
     if (!isNew && /^(?:allowedOrigins|allowedOriginPatterns|setAllowedOrigins|setAllowedOriginPatterns|addAllowedOrigin|addAllowedOriginPattern)$/.test(name) && args.some((a) => /^"\*"$|\{\s*"\*"\s*\}/.test(a.text) || /asList\("\*"\)|List\.of\("\*"\)/.test(a.text))) {
       if (/(?:allowCredentials|setAllowCredentials)\(\s*true\s*\)/.test(text) && !developmentFile) {

@@ -31,7 +31,7 @@ response bodies, `exec()` with interpolated input) because that's what's
 common in training data. This tool is a fast, local pre-commit/CI check
 tuned for exactly the patterns that show up in "vibe-coded" web apps.
 
-## What it detects (36 rules)
+## What it detects (37 rules)
 
 | Vulnerability | CWE | Analyzer |
 |---|---|---|
@@ -43,6 +43,7 @@ tuned for exactly the patterns that show up in "vibe-coded" web apps.
 | CSRF | [CWE-352](https://cwe.mitre.org/data/definitions/352.html) | route heuristic (no token check found) |
 | IDOR | [CWE-639](https://cwe.mitre.org/data/definitions/639.html) | route heuristic (id-like param, no ownership check) |
 | Broken Access Control | [OWASP A01:2021](https://owasp.org/Top10/A01_2021-Broken_Access_Control/) | route heuristic (admin-looking path, no auth check) |
+| Sensitive data in the response (Java) | [CWE-201](https://cwe.mitre.org/data/definitions/201.html) | a Spring controller returns an entity with a password hash or personal number |
 | Insecure Role Assignment | [CWE-639](https://cwe.mitre.org/data/definitions/639.html) | pattern match (role/admin field read from client input) |
 | Insecure File Upload | [CWE-434](https://cwe.mitre.org/data/definitions/434.html) | pattern match (upload filter trusts Content-Type only) |
 | Username Enumeration | [CWE-203](https://cwe.mitre.org/data/definitions/203.html) | pattern match (distinct login error messages) |
@@ -73,7 +74,7 @@ tuned for exactly the patterns that show up in "vibe-coded" web apps.
 | Hard-coded secrets | [CWE-798](https://cwe.mitre.org/data/definitions/798.html) | provider token formats (AWS, GitHub, Stripe, OpenAI/Anthropic, Slack, Supabase `service_role`, private keys, DB URLs), guessable `jwt.sign` / `session` secrets, credentials by name, secrets behind `NEXT_PUBLIC_`-style prefixes, committed `.env` files |
 
 **Languages: JavaScript / TypeScript, Python, PHP, Go and Java.** Java (Spring MVC / WebFlux, Servlets, JAX-RS, Micronaut, Spark, Javalin and Spring Security; new in 0.11.0) is covered by SQL, command, path,
-SSRF, redirect, XSS, deserialization and expression injection, plus CSRF / open routes in Spring Security, CORS, weak crypto, certificate checks, cookies, JWT, XXE and secrets (see docs/rules.md). Go (net/http, gin, echo, fiber, chi, gorilla/mux, httprouter; new in 0.10.0) is covered by SQL, command, path,
+SSRF, redirect, XSS, deserialization and expression injection, plus access control in Spring controllers (IDOR, admin routes, entities in responses, mass assignment, sign-in without a rate limit), CSRF / open routes in Spring Security, CORS, weak crypto, certificate checks, cookies, JWT, XXE and secrets (see docs/rules.md). Go (net/http, gin, echo, fiber, chi, gorilla/mux, httprouter; new in 0.10.0) is covered by SQL, command, path,
 SSRF, redirect, XSS and template injection, plus weak crypto, TLS verification, cookies, JWT, CORS, pprof and secrets (see docs/rules.md). Python (Flask, FastAPI, Django) and PHP (plain scripts, Laravel) get the same kind of
 data-flow check: SQL injection, command injection, `eval` / template / file-inclusion injection, unsafe deserialization, path traversal,
 SSRF, open redirect, reflected XSS, plus mass assignment (Laravel), `@csrf_exempt`, a JWT decoded without verification, debug mode and

@@ -2,6 +2,12 @@
 
 Both packages (`security-hub-scanner`, `security-hub`) are released together at the same version.
 
+## Unreleased
+
+- Java: access control in Spring controllers (IDOR, admin routes without a role, entities with secrets in responses, mass assignment,
+  sign-in without a rate limit), security headers switched off, open H2 console, Spring settings that show stack traces.
+  New rule `sensitive-data-exposure`.
+
 ## 0.11.0 - 2026-11-06
 
 ### Added

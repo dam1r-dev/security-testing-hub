@@ -95,6 +95,9 @@ const HOW_TO_FIX: Record<VulnerabilityType, string> = {
     "Do not pass the whole request body to the database. Pick the fields this endpoint accepts (const { name, email } = req.body) " +
     "or validate the body with a schema that lists them (zod .pick / .strict), and set sensitive fields (role, isAdmin, balance, " +
     "price, ownerId, emailVerified) only on the server from trusted data.",
+  "sensitive-data-exposure":
+    "Do not return database entities. Return a DTO that lists only the fields the screen needs, or mark secret fields (password hash, " +
+    "personal number, tokens) so they are never serialised (@JsonIgnore).",
   "prototype-pollution":
     "Do not deep-merge request data into an object, and do not use request data as a key of a nested assignment. Pick the fields you " +
     "accept; if a merge is needed, reject the keys __proto__, constructor and prototype first, or merge into Object.create(null) / a Map, " +

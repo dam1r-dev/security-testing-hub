@@ -304,3 +304,63 @@ describe("Java: what is left out", () => {
     expect(hits(dir)).toEqual([]);
   });
 });
+
+/** A small Spring app: an entity with secrets, a repository field and one controller method. */
+function portal(security: string, ...controller: string[]): Record<string, string[]> {
+  return {
+    "User.java": ["@Entity", "public class User {", "  private Long id;", "  private String passwordHash;", "  private String name;", "}"],
+    "SecurityConfig.java": ["public class SecurityConfig {", "  SecurityFilterChain chain(HttpSecurity http) throws Exception {", `    ${security}`, "    return http.build();", "  }", "}"],
+    "C.java": ["@RestController", "public class C {", "  private final UserRepository users;", ...controller, "}"],
+  };
+}
+const ACCESS = ["idor", "broken-access-control", "sensitive-data-exposure", "mass-assignment", "missing-rate-limit"];
+const access = (files: Record<string, string[]>) => hits(project(files)).filter((h) => ACCESS.includes(h.rule)).map((h) => h.rule).sort();
+const SIGNED_IN = "http.authorizeHttpRequests(a -> a.anyRequest().authenticated());";
+
+describe("Java: access control in Spring controllers", () => {
+  it("an id from the URL with no ownership check, and an entity with a password hash in the response", () => {
+    expect(access(portal(SIGNED_IN, '  @GetMapping("/api/users/{id}")', "  public User one(@PathVariable Long id) { return users.findById(id).orElseThrow(); }"))).toEqual(["idor", "sensitive-data-exposure"]);
+  });
+
+  it("an ownership check, a role annotation and a DTO are fine", () => {
+    const files = portal(
+      SIGNED_IN,
+      '  @GetMapping("/api/users/{id}")',
+      "  public UserDto one(@PathVariable Long id) { if (!current.get().getId().equals(id)) throw new ForbiddenException(); return UserDto.from(users.findById(id).orElseThrow()); }",
+      '  @PreAuthorize("hasRole(\'ADMIN\')")',
+      '  @DeleteMapping("/api/users/{id}")',
+      "  public void delete(@PathVariable Long id) { users.deleteById(id); }",
+    );
+    expect(access(files)).toEqual([]);
+  });
+
+  it("an admin route is reported only when nothing limits it to a role", () => {
+    const method = ['  @GetMapping("/api/admin/count")', "  public long count() { return users.count(); }"];
+    expect(access(portal(SIGNED_IN, ...method))).toEqual(["broken-access-control"]);
+    expect(access(portal('http.authorizeHttpRequests(a -> a.requestMatchers("/api/admin/**").hasRole("ADMIN").anyRequest().authenticated());', ...method))).toEqual([]);
+  });
+
+  it("a request body copied onto an entity", () => {
+    expect(access(portal(SIGNED_IN, '  @PatchMapping("/api/me")', "  public void save(@RequestBody String body) throws Exception { User me = current.get(); mapper.readerForUpdating(me).readValue(body); }"))).toEqual(["mass-assignment"]);
+  });
+
+  it("a password check without a limit on attempts, unless the project has one", () => {
+    const files = portal(SIGNED_IN, '  @PostMapping("/api/auth/login")', "  public boolean login(@RequestBody Login req) { return encoder.matches(req.password(), stored); }");
+    expect(access(files)).toEqual(["missing-rate-limit"]);
+    expect(access({ ...files, "LoginAttemptService.java": ["public class LoginAttemptService {}"] })).toEqual([]);
+  });
+
+  it("headers switched off, an open H2 console and Spring settings that show too much", () => {
+    const dir = project({
+      "SecurityConfig.java": ["public class SecurityConfig {", "  void chain(HttpSecurity http) throws Exception {", "    http.headers(h -> h.disable()).authorizeHttpRequests(a -> a.requestMatchers(PathRequest.toH2Console()).permitAll());", "  }", "}"],
+      "application.properties": ["spring.h2.console.settings.web-allow-others=true", "server.error.include-stacktrace=always"],
+      "application-dev.properties": ["server.error.include-stacktrace=always"],
+    });
+    expect(hits(dir).map((h) => `${h.rule} ${h.file}`).sort()).toEqual([
+      "debug-endpoint SecurityConfig.java",
+      "debug-endpoint application.properties",
+      "debug-mode application.properties",
+      "missing-security-headers SecurityConfig.java",
+    ]);
+  });
+});
