@@ -71,6 +71,85 @@ function ensureBaseRef(base, deps) {
   return `origin/${base}`;
 }
 
+// The files that hide findings: a pull request that edits them can make its own problems disappear.
+const SUPPRESSION_FILES = new Set([".security-hub-baseline.json", ".security-hub-ignore", ".security-hub.json"]);
+// the scanner's own directive (packages/scanner/src/suppress.ts)
+const IGNORE_DIRECTIVE = /(?:\/\/|\/\*|\*|#|--)\s*security-hub-ignore\b([^\n]*)/;
+
+/**
+ * What this pull request does to suppressions: `security-hub-ignore` comments on added lines, and edits to the files above.
+ * Paths are relative to the repository root, as git prints them.
+ */
+function suppressionChanges(baseRef, deps) {
+  const diff = deps.exec("git", ["diff", "--unified=0", "--no-color", "--no-ext-diff", "--no-renames", `${baseRef}...HEAD`]);
+  const comments = [];
+  const files = new Set();
+  let file;
+  let line = 0;
+  for (const text of diff.split("\n")) {
+    if (text.startsWith("diff --git ")) {
+      file = undefined;
+      continue;
+    }
+    if (text.startsWith("+++ ")) {
+      file = text === "+++ /dev/null" ? undefined : text.slice(4).replace(/^b\//, "");
+      continue;
+    }
+    if (text.startsWith("--- ")) {
+      const old = text.slice(4).replace(/^a\//, "");
+      if (old !== "/dev/null" && SUPPRESSION_FILES.has(path.posix.basename(old))) files.add(old);
+      continue;
+    }
+    const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(text);
+    if (hunk) {
+      line = Number(hunk[1]);
+      continue;
+    }
+    if (!file) continue;
+    if (SUPPRESSION_FILES.has(path.posix.basename(file))) files.add(file);
+    if (text.startsWith("+")) {
+      const directive = IGNORE_DIRECTIVE.exec(text.slice(1));
+      if (directive) comments.push({ file, line, text: directive[0].trim().slice(0, 120) });
+      line += 1;
+    }
+  }
+  return { comments, files: [...files].sort() };
+}
+
+/** The baseline as it is on the base branch: entries a pull request adds must not hide that pull request's own findings. */
+function baseBaseline(scanner, baseRef, scanRoot, deps) {
+  // both sides through realpath: git prints the long form of a path that may reach us as a short or symlinked one
+  const top = fs.realpathSync.native(deps.exec("git", ["rev-parse", "--show-toplevel"]).trim());
+  const file = path.join(fs.realpathSync.native(scanRoot), scanner.BASELINE_FILE_NAME || ".security-hub-baseline.json");
+  const relative = path.relative(top, file).split(path.sep).join("/");
+  let text;
+  try {
+    text = deps.exec("git", ["show", `${baseRef}:${relative}`]);
+  } catch {
+    return undefined; // no baseline on the base branch yet
+  }
+  return scanner.parseBaseline(text, `${relative} on ${baseRef}`);
+}
+
+// Workflow-command escaping (https://github.com/actions/toolkit/blob/main/packages/core/src/command.ts): file names and
+// comment text come from the pull request, so they must not be able to end the command or start another one.
+function escapeData(text) {
+  return String(text).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+}
+
+function escapeProperty(text) {
+  return escapeData(text).replace(/:/g, "%3A").replace(/,/g, "%2C");
+}
+
+function suppressionReport(changes) {
+  if (changes.comments.length === 0 && changes.files.length === 0) return "";
+  const lines = ["", "### Suppressions changed in this pull request", ""];
+  lines.push("Review these with the code they cover: a pull request can hide its own findings with them.", "");
+  for (const c of changes.comments) lines.push(`- \`${c.file}:${c.line}\` adds \`${c.text.replace(/`/g, "'")}\``);
+  for (const f of changes.files) lines.push(`- \`${f}\` is changed${/baseline/.test(f) ? " (the base branch's version of the baseline was used for this check)" : ""}`);
+  return lines.join("\n") + "\n";
+}
+
 function firstLine(err) {
   return String((err && err.message) || err).split("\n")[0];
 }
@@ -153,10 +232,19 @@ async function run(env, overrides = {}) {
   // 1. Which files does this change touch? (pull requests only)
   let changed;
   let scopeNote;
-  if (isPullRequest && parseBool(env.INPUT_CHANGED_ONLY, true) && env.GITHUB_BASE_REF) {
-    const baseRef = ensureBaseRef(env.GITHUB_BASE_REF, { ...deps, exec: (c, a) => deps.exec(c, a, { cwd: workspace }) });
+  const inWorkspace = { ...deps, exec: (c, a) => deps.exec(c, a, { cwd: workspace }) };
+  const baseRef = isPullRequest && env.GITHUB_BASE_REF ? ensureBaseRef(env.GITHUB_BASE_REF, inWorkspace) : undefined;
+  if (baseRef && parseBool(env.INPUT_CHANGED_ONLY, true)) {
     changed = scanner.changedFiles(target, baseRef);
     scopeNote = `Only the ${changed.length} file(s) changed in this pull request are listed; the whole project is scanned so flows across files are still found.`;
+  }
+  let suppressions = { comments: [], files: [] };
+  if (baseRef) {
+    try {
+      suppressions = suppressionChanges(baseRef, inWorkspace);
+    } catch (err) {
+      deps.log(`::warning::Could not read this pull request's diff (${firstLine(err)}); suppressions it adds are not listed.`);
+    }
   }
 
   // 2. Scan everything, then narrow the report.
@@ -164,9 +252,19 @@ async function run(env, overrides = {}) {
   const includeTests = parseBool(env.INPUT_INCLUDE_TESTS, false) ? true : undefined;
   let raw = scanner.scanPath(target, { ignore: parseList(env.INPUT_IGNORE), includeTests, config });
   // Findings the project already knew about when it adopted the scanner (.security-hub-baseline.json) are not reported again.
+  // On a pull request the base branch's baseline counts, not the one in the pull request.
   if (parseBool(env.INPUT_BASELINE, true) && typeof scanner.loadBaseline === "function") {
-    const known = scanner.loadBaseline(scanRoot);
-    if (known) raw = scanner.applyBaseline(raw, known.baseline, scanRoot);
+    let known;
+    if (baseRef && typeof scanner.parseBaseline === "function") {
+      try {
+        known = baseBaseline(scanner, baseRef, scanRoot, inWorkspace);
+      } catch (err) {
+        deps.log(`::warning::The base branch's baseline could not be read (${firstLine(err)}); no findings are hidden by a baseline in this check.`);
+      }
+    } else {
+      known = scanner.loadBaseline(scanRoot)?.baseline;
+    }
+    if (known) raw = scanner.applyBaseline(raw, known, scanRoot);
   }
   const summary = scanner.filterSummary(raw, { minSeverity, files: changed });
   const score = scanner.computeScore(summary);
@@ -177,16 +275,20 @@ async function run(env, overrides = {}) {
 
   // 3. Inline annotations in the PR diff / the run page.
   for (const line of scanner.toGithubAnnotations(summary, { relativeTo: workspace })) deps.log(line);
+  for (const c of suppressions.comments) {
+    deps.log(`::warning file=${escapeProperty(c.file)},line=${c.line},title=${escapeProperty("Suppression added")}::${escapeData(`This pull request adds ${c.text}. Check that the finding it hides is really safe.`)}`);
+  }
 
   // 4. Job summary and sticky PR comment.
   const sha = (event.pull_request && event.pull_request.head && event.pull_request.head.sha) || env.GITHUB_SHA;
   const server = env.GITHUB_SERVER_URL || "https://github.com";
-  const markdown = scanner.toMarkdown(summary, {
-    relativeTo: workspace,
-    scopeNote,
-    mascot: parseBool(env.INPUT_MASCOT, true),
-    linkBase: env.GITHUB_REPOSITORY && sha ? `${server}/${env.GITHUB_REPOSITORY}/blob/${sha}` : undefined,
-  });
+  const markdown =
+    scanner.toMarkdown(summary, {
+      relativeTo: workspace,
+      scopeNote,
+      mascot: parseBool(env.INPUT_MASCOT, true),
+      linkBase: env.GITHUB_REPOSITORY && sha ? `${server}/${env.GITHUB_REPOSITORY}/blob/${sha}` : undefined,
+    }) + suppressionReport(suppressions);
   appendFile(env.GITHUB_STEP_SUMMARY, markdown + "\n");
 
   if (isPullRequest && parseBool(env.INPUT_COMMENT, true) && env.INPUT_GITHUB_TOKEN && env.GITHUB_REPOSITORY) {
@@ -217,7 +319,7 @@ async function run(env, overrides = {}) {
   return { outputs, summary, markdown };
 }
 
-module.exports = { run, parseList, parseBool, parseSeverity, VERSION_PATTERN };
+module.exports = { run, parseList, parseBool, parseSeverity, suppressionChanges, VERSION_PATTERN };
 
 if (require.main === module) {
   run(process.env).catch((err) => {

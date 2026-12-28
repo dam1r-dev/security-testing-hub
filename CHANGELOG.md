@@ -11,6 +11,10 @@ Both packages (`security-hub-scanner`, `security-hub`) are released together at 
   (`process.env.JWT_SECRET || "dev-secret"`, `os.environ.get("SECRET_KEY", "...")`, `env('APP_KEY', '...')`, Go `getEnv("X", "...")`,
   Java `@Value("${app.jwt.secret:...}")`, `${JWT_SECRET:...}` in Spring settings, `${JWT_SECRET:-...}` in docker-compose files). Placeholders such
   as `change-me` are reported here, because that is the value a forgotten deployment signs with. docker-compose files are now read.
+- GitHub Action: a pull request can no longer hide its own findings unnoticed. The base branch's `.security-hub-baseline.json`
+  is used on pull requests (entries the pull request adds hide nothing); every `security-hub-ignore` comment on an added line
+  gets a warning annotation; the comment lists those and any edit to the baseline, `.security-hub-ignore` or `.security-hub.json`
+  under "Suppressions changed in this pull request".
 - `csrf` (Spring): no longer reported for a stateless API that authenticates with a bearer token (`oauth2ResourceServer`, a JWT filter
   before the login filter) and has no cookie login (`formLogin`, `httpBasic`, `rememberMe`, `oauth2Login`, a token read from a cookie).
 

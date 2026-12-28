@@ -201,21 +201,75 @@ describe("GitHub Action orchestrator (action/run.js)", () => {
   });
 
   it("hides what the baseline already knows, unless the baseline input is off", async () => {
+    const push = { GITHUB_EVENT_NAME: "push", INPUT_FAIL_ON: "critical" };
     write(".security-hub-baseline.json", scanner.serializeBaseline(scanner.createBaseline(scanner.scanPath(dir), dir)));
-    await exec(baseEnv({ INPUT_FAIL_ON: "critical" }));
+    await exec(baseEnv(push));
     expect(outputs()).toMatchObject({ findings: "0", failed: "false" });
     expect(fs.readFileSync(summaryFile, "utf8")).toContain("existing finding(s) are in the baseline");
 
     fs.writeFileSync(outputFile, "");
-    await exec(baseEnv({ INPUT_FAIL_ON: "critical", INPUT_BASELINE: "false" }));
-    expect(outputs()).toMatchObject({ findings: "1", failed: "true" });
+    await exec(baseEnv({ ...push, INPUT_BASELINE: "false" }));
+    expect(outputs()).toMatchObject({ findings: "2", failed: "true" });
 
     fs.writeFileSync(outputFile, "");
     write("src/newer.js", VULNERABLE("brandnew")); // not in the baseline: reported again
     git("add", "-A");
     git("commit", "-q", "-m", "another");
-    await exec(baseEnv({ INPUT_FAIL_ON: "critical" }));
+    await exec(baseEnv(push));
     expect(outputs()).toMatchObject({ findings: "1", failed: "true" });
+  });
+
+  describe("suppressions a pull request adds", () => {
+    it("uses the base branch's baseline, so entries the pull request adds hide nothing", async () => {
+      // the pull request records its own new finding in the baseline
+      write(".security-hub-baseline.json", scanner.serializeBaseline(scanner.createBaseline(scanner.scanPath(dir), dir)));
+      git("add", "-A");
+      git("commit", "-q", "-m", "baseline everything");
+      await exec(baseEnv({ INPUT_FAIL_ON: "critical" }));
+      expect(outputs()).toMatchObject({ findings: "1", failed: "true" });
+      const comment = calls[1]?.body?.body ?? "";
+      expect(comment).toContain("Suppressions changed in this pull request");
+      expect(comment).toContain("`.security-hub-baseline.json` is changed (the base branch's version of the baseline was used");
+    });
+
+    it("still honours the baseline the base branch already has", async () => {
+      git("checkout", "-q", "main");
+      write(".security-hub-baseline.json", scanner.serializeBaseline(scanner.createBaseline(scanner.scanPath(dir), dir)));
+      git("add", "-A");
+      git("commit", "-q", "-m", "adopt");
+      git("update-ref", "refs/remotes/origin/main", "main");
+      git("checkout", "-q", "feature");
+      git("merge", "-q", "--no-edit", "main");
+      await exec(baseEnv({ INPUT_CHANGED_ONLY: "false" }));
+      expect(outputs()).toMatchObject({ findings: "1" }); // old.js is known on main, new.js is not
+      expect(calls[1]?.body?.body ?? "").not.toContain("Suppressions changed");
+    });
+
+    it("annotates every security-hub-ignore comment the pull request adds and lists it in the comment", async () => {
+      write("src/new.js", `// security-hub-ignore sql-injection -- trust me\n${VULNERABLE("added")}`);
+      git("add", "-A");
+      git("commit", "-q", "-m", "hide it");
+      await exec(baseEnv());
+      expect(outputs()).toMatchObject({ findings: "0" });
+      const warning = logs.find((l) => l.includes("title=Suppression added"));
+      expect(warning).toContain("::warning file=src/new.js,line=1,");
+      expect(warning).toContain("security-hub-ignore sql-injection -- trust me");
+      expect(calls[1]?.body?.body ?? "").toContain("`src/new.js:1` adds `// security-hub-ignore sql-injection -- trust me`");
+    });
+
+    it("escapes what the pull request controls in the workflow command", () => {
+      const fake = {
+        exec: () => "diff --git a/x b/x\n--- a/x\n+++ b/we,ird:name.js\n@@ -0,0 +5 @@\n+x(); // security-hub-ignore %0A::error::boom\n",
+      };
+      const changes = action.suppressionChanges("origin/main", fake);
+      expect(changes.comments).toEqual([{ file: "we,ird:name.js", line: 5, text: "// security-hub-ignore %0A::error::boom" }]);
+    });
+
+    it("says nothing on a pull request that touches no suppression", async () => {
+      await exec(baseEnv());
+      expect(logs.some((l) => l.includes("Suppression added"))).toBe(false);
+      expect(calls[1]?.body?.body ?? "").not.toContain("Suppressions changed");
+    });
   });
 
   it("shows Armo in the comment and the job summary, unless the mascot input is off", async () => {
