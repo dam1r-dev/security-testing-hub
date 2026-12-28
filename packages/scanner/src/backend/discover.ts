@@ -6,6 +6,7 @@ import { Finding, ScanResult } from "../types";
 import { analyzeFirebaseRules, analyzeRealtimeDatabaseRules } from "./firebase-rules";
 import { SqlFile, analyzeSupabaseSql } from "./supabase-sql";
 import { SPRING_CONFIG_FILE, analyzeSpringConfig } from "./java-config";
+import { envFallbackFindings } from "../secrets/fallback";
 
 /**
  * Finds and checks the files that are not source code but decide who can read your data:
@@ -76,11 +77,16 @@ interface Candidates {
   rtdb: string[];
   /** Spring Boot settings files. */
   spring: string[];
+  /** docker-compose files that may run the app (not the local-development variants). */
+  compose: string[];
   /** Application source files, to see whether the app ships the Supabase anon key to browsers. */
   source: string[];
 }
 
 const MAX_SOURCE_FILES = 1500;
+const COMPOSE_FILE = /^(?:docker-)?compose(?:[.-][\w.-]+)?\.ya?ml$/i;
+// docker-compose.dev.yml, compose.override.yaml, docker-compose.test.yml: made for one developer's machine or CI
+const LOCAL_COMPOSE_FILE = /[.-](?:dev|development|local|test|testing|ci|e2e|override)[.-]/i;
 const BROWSER_SUPABASE = /(?:NEXT_PUBLIC|VITE|REACT_APP|EXPO_PUBLIC|NUXT_PUBLIC|PUBLIC)_SUPABASE|createBrowserClient|import\.meta\.env\.\w*SUPABASE|anon[_-]?key|["']use client["']/i;
 
 /**
@@ -100,7 +106,7 @@ function anonKeyShipped(sources: string[]): boolean | undefined {
 }
 
 function collect(root: string, skipDirs: Set<string>, isIgnored: (relative: string) => boolean): Candidates {
-  const found: Candidates = { sql: [], rules: [], rtdb: [], spring: [], source: [] };
+  const found: Candidates = { sql: [], rules: [], rtdb: [], spring: [], compose: [], source: [] };
   const stack = [root];
   while (stack.length > 0) {
     const current = stack.pop() as string;
@@ -118,6 +124,7 @@ function collect(root: string, skipDirs: Set<string>, isIgnored: (relative: stri
       } else if (entry.isFile()) {
         if (/\.sql$/i.test(entry.name)) found.sql.push(full);
         else if (SPRING_CONFIG_FILE.test(entry.name)) found.spring.push(full);
+        else if (COMPOSE_FILE.test(entry.name) && !LOCAL_COMPOSE_FILE.test(entry.name)) found.compose.push(full);
         else if (/\.rules$/i.test(entry.name)) found.rules.push(full);
         else if (/\.rules\.json$/i.test(entry.name) || entry.name === "database.rules.json") found.rtdb.push(full);
         else if (/\.(?:[cm]?[jt]sx?|vue|svelte)$/i.test(entry.name) && found.source.length < MAX_SOURCE_FILES) found.source.push(full);
@@ -182,6 +189,16 @@ export function scanBackendConfigs(root: string, skipDirs: Set<string>, isIgnore
     const text = read(file);
     if (text === undefined) continue;
     const findings = analyzeSpringConfig(text, file);
+    if (findings.length === 0) continue;
+    texts.set(file, text);
+    addFindings(file, findings);
+  }
+
+  // docker-compose: `JWT_SECRET: ${JWT_SECRET:-demo}` runs with the demo value wherever the variable is not set.
+  for (const file of candidates.compose) {
+    const text = read(file);
+    if (text === undefined) continue;
+    const findings = envFallbackFindings(text, file, "compose");
     if (findings.length === 0) continue;
     texts.set(file, text);
     addFindings(file, findings);

@@ -757,12 +757,13 @@ Two independent checks:
 ## `hardcoded-secret` (high / critical) — pattern match, no sink
 
 Secrets typed into the source (or a committed `.env`) are the most common way a small project gets
-breached: they sit in every clone and every old commit. Four kinds of evidence, strongest first:
+breached: they sit in every clone and every old commit. Five kinds of evidence, strongest first:
 
 | Evidence | Examples | Confidence |
 |---|---|---|
 | **Provider token formats** (found anywhere, comments included) | AWS access key IDs, GitHub tokens, Stripe live/test keys, OpenAI/Anthropic keys, Slack tokens and webhooks, SendGrid, npm and Telegram tokens, PEM private keys, database URLs with a password, **Supabase `service_role` keys** (decoded from the JWT: the public `anon` key is not flagged) | high |
 | **Guessable signing secrets** | `jwt.sign(x, "secret")`, `jwt.verify(t, "...")`, `session({ secret: "keyboard cat" })`, `const JWT_SECRET = "your-secret-key"` (flagged even when it looks like a placeholder: a forgotten placeholder is the usual way this ships) | high |
+| **Fallbacks for a missing variable** | `process.env.JWT_SECRET \|\| "dev-secret"`, `os.environ.get("DJANGO_SECRET_KEY", "django-insecure-...")`, Laravel `env('APP_KEY', '...')`, Go `getEnv("JWT_SECRET", "...")`, Java `@Value("${app.jwt.secret:change-me}")` / `getenv().getOrDefault(...)`, `app.jwt.secret=${JWT_SECRET:...}` in `application.properties` / `.yml`, `JWT_SECRET: ${JWT_SECRET:-demo}` in `docker-compose.yml`. A deployment that forgets the variable runs with the value from the repository and nothing warns. Placeholders are reported here on purpose. Signing secrets (`*_SECRET`, `SECRET_KEY`, `APP_KEY`) are high; other credentials (`DB_PASSWORD`) medium; in compose files only signing secrets, and not in `docker-compose.dev.yml` / `.override.yml` / `.test.yml` | high (compose, other credentials: medium) |
 | **Credentials by name** | a string that looks random (length, mixed character classes, entropy) assigned to `password`, `apiKey`, `accessToken`, `clientSecret`, ... | medium |
 | **Browser-exposed secrets** | `process.env.NEXT_PUBLIC_..._SERVICE_ROLE_KEY` / `..._SECRET` / `..._PASSWORD` / `..._DATABASE_URL` (also `VITE_`, `REACT_APP_`, `EXPO_PUBLIC_`, ...): the build copies these into the JavaScript every visitor downloads | high |
 
@@ -777,7 +778,7 @@ public pull request would otherwise publish the leak. Every message tells you to
 leaked and rotate it — deleting the line does not remove it from the git history.
 
 What it deliberately does not flag: placeholders (`your-api-key`, `changeme`, `${VAR}`, documentation
-examples like `AKIAIOSFODNN7EXAMPLE`), local development databases (`localhost`), URLs and paths, lowercase
+examples like `AKIAIOSFODNN7EXAMPLE`; a placeholder used as the fallback of a secret variable is the exception above), local development databases (`localhost`), URLs and paths, lowercase
 identifier-style values (`same-origin`), public-by-design keys (Supabase `anon`, Stripe publishable,
 `NEXT_PUBLIC_*_PUBLISHABLE_KEY`), Google/Firebase `AIza` web keys (the Firebase config object is recognised by its
 sibling `authDomain` / `projectId` + `appId` fields), a PEM header such as `-----BEGIN PRIVATE KEY-----` with no key

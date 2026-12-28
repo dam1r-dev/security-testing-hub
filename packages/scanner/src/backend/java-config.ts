@@ -1,3 +1,4 @@
+import { envFallbackFindings } from "../secrets/fallback";
 import { Finding, Severity, VulnerabilityType } from "../types";
 
 /** Spring Boot settings (application.properties / application.yml) that expose the database console or error details. */
@@ -34,5 +35,7 @@ export function analyzeSpringConfig(text: string, file: string): Finding[] {
       });
     }
   });
+  // app.jwt.secret=${JWT_SECRET:dev-secret}: a deployment without the variable signs with the value written here
+  findings.push(...envFallbackFindings(text, file, "spring"));
   return findings;
 }

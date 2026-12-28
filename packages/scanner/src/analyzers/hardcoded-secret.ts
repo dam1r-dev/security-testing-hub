@@ -12,6 +12,7 @@ import {
   normalizeName,
   redact,
 } from "../secrets/detect";
+import { findEnvFallbacks } from "../secrets/fallback";
 import { Finding, Severity } from "../types";
 import { Analyzer } from "./base-analyzer";
 
@@ -243,6 +244,13 @@ export class HardcodedSecretAnalyzer implements Analyzer {
           `server code (API routes, server actions), and rotate the value you already shipped.`,
         false, // the variable NAME is shown, not a secret value
       );
+    }
+
+    // 2b. Secrets read from the environment with a value written in the code for when the variable is missing.
+    if (!fixtureLike) {
+      for (const fallback of findEnvFallbacks(text, "js")) {
+        add(fallback.start, fallback.end, fallback.value, fallback.severity, fallback.confidence, fallback.message);
+      }
     }
 
     // 3. String literals: signing secrets, credentials by name.

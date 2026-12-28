@@ -7,6 +7,12 @@ Both packages (`security-hub-scanner`, `security-hub`) are released together at 
 - Java: access control in Spring controllers (IDOR, admin routes without a role, entities with secrets in responses, mass assignment,
   sign-in without a rate limit), security headers switched off, open H2 console, Spring settings that show stack traces.
   New rule `sensitive-data-exposure`.
+- `hardcoded-secret`: secrets read from the environment with a value written in the code for when the variable is missing
+  (`process.env.JWT_SECRET || "dev-secret"`, `os.environ.get("SECRET_KEY", "...")`, `env('APP_KEY', '...')`, Go `getEnv("X", "...")`,
+  Java `@Value("${app.jwt.secret:...}")`, `${JWT_SECRET:...}` in Spring settings, `${JWT_SECRET:-...}` in docker-compose files). Placeholders such
+  as `change-me` are reported here, because that is the value a forgotten deployment signs with. docker-compose files are now read.
+- `csrf` (Spring): no longer reported for a stateless API that authenticates with a bearer token (`oauth2ResourceServer`, a JWT filter
+  before the login filter) and has no cookie login (`formLogin`, `httpBasic`, `rememberMe`, `oauth2Login`, a token read from a cookie).
 
 ## 0.11.0 - 2026-11-06
 
