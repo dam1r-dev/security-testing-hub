@@ -294,7 +294,7 @@ a `.git` folder is always reported. Confidence is high when `package.json` shows
 
 ## `vulnerable-dependency` (critical / high / medium / low) — optional, `scan --audit`
 
-Known vulnerabilities in the packages your project depends on, from npm's advisory database. This is **the only feature
+Known vulnerabilities in the packages your project depends on, from npm's advisory database and OSV.dev. This is **the only feature
 that uses the network**: `npm audit` sends the names and versions of your dependencies to the npm registry, so it runs
 **only** when you pass `--audit`, never installs anything, and needs a `package-lock.json` (create one without installing:
 `npm install --package-lock-only`). Without the flag the scan stays fully offline.
@@ -305,6 +305,24 @@ your dependencies pull in (transitive) are summed up in one finding with the wor
 them would bury the ones you can act on. npm's `moderate` is reported as `medium`. If npm cannot run (offline, no lock
 file) you get a warning, never a clean bill of health. Not covered: advisories npm does not know, vulnerable code that
 is vendored into your repository, and packages installed outside `package.json`.
+
+**Other languages, from OSV.dev.** The same flag checks Go, Python, PHP, Rust, Ruby and Java dependencies against
+[OSV.dev](https://osv.dev) (the open database behind GitHub's advisories); again only names, versions and ecosystems are sent.
+
+| Ecosystem | Read from |
+|---|---|
+| Go | `go.mod` (`require`, indirect ones included) and the Go version from `toolchain go1.x.y` or `go 1.x.y` for standard-library advisories (`go 1.24` without a patch number is a language level, not a toolchain, and is not checked) |
+| Python | `requirements*.txt` lines pinned with `==` (not `*dev*` / `*test*` files), `poetry.lock`, `uv.lock`, `Pipfile.lock` (default section) |
+| PHP | `composer.lock` (`packages`, not `packages-dev`) |
+| Rust / Ruby | `Cargo.lock` / `Gemfile.lock` |
+| Java | `gradle.lockfile`; `pom.xml` (the parent, where Spring Boot's starter parent is checked as `spring-boot`, and dependencies with a version, `${properties}` resolved, test scope skipped); a **Spring Boot jar or war already built** in `target/` or `build/libs/`: every library inside it, from its `pom.properties` or, for libraries built without Maven (Spring Framework, Tomcat, Netty...), its file name |
+
+Maven has no lock file, and most versions in a Spring Boot project come from the parent: Tomcat, Jackson or Spring
+Security are not in `pom.xml` at all. The built jar holds exactly what ships, so build it (`mvn package`) before
+`--audit`; without one the scan says how many dependencies it could not see, and warns when the jar is older than
+`pom.xml`. One finding per vulnerable package (the same advisory under several ids, `GHSA-...` / `CVE-...` / `GO-...`,
+counts once), with the worst severity, the counts of critical and high advisories, up to three summaries, a link and the
+lowest version that fixes all of them; advisories without a severity count as medium.
 
 ## Other frameworks: SvelteKit, Remix, Nuxt, tRPC, Hono
 

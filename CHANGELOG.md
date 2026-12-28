@@ -15,6 +15,10 @@ Both packages (`security-hub-scanner`, `security-hub`) are released together at 
   is used on pull requests (entries the pull request adds hide nothing); every `security-hub-ignore` comment on an added line
   gets a warning annotation; the comment lists those and any edit to the baseline, `.security-hub-ignore` or `.security-hub.json`
   under "Suppressions changed in this pull request".
+- `scan --audit` checks Go, Python, PHP, Rust, Ruby and Java dependencies too, against OSV.dev: `go.mod` (and the Go toolchain for
+  standard-library advisories), pinned `requirements*.txt`, `poetry.lock`, `uv.lock`, `Pipfile.lock`, `composer.lock`, `Cargo.lock`,
+  `Gemfile.lock`, `gradle.lockfile`, `pom.xml`, and every library inside a Spring Boot jar already built in `target/` or `build/libs/`
+  (that is where Tomcat, Jackson and Spring Security versions live). npm projects still use `npm audit`.
 - `csrf` (Spring): no longer reported for a stateless API that authenticates with a bearer token (`oauth2ResourceServer`, a JWT filter
   before the login filter) and has no cookie login (`formLogin`, `httpBasic`, `rememberMe`, `oauth2Login`, a token read from a cookie).
 

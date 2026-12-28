@@ -65,7 +65,7 @@ tuned for exactly the patterns that show up in "vibe-coded" web apps.
 | Debug endpoint exposed | [CWE-215](https://cwe.mitre.org/data/definitions/215.html) | `res.json(process.env)`, `jsonify(dict(os.environ))`, `phpinfo()`, `print_r($_ENV)`, an unguarded `/debug` route, GraphQL introspection left on |
 | Security headers not set | [CWE-693](https://cwe.mitre.org/data/definitions/693.html) | a web app that serves pages and sets no CSP / X-Content-Type-Options / X-Frame-Options / HSTS anywhere in the project (low confidence) |
 | Secrets in public folders | [CWE-538](https://cwe.mitre.org/data/definitions/538.html) | `.env`, keys, database dumps and `.git` inside `public/` or an `express.static` folder; `express.static(__dirname)` at the project root |
-| Vulnerable dependencies (optional, `--audit`) | [CWE-1395](https://cwe.mitre.org/data/definitions/1395.html) | known advisories for the packages in your lock file, from `npm audit` (the one feature that uses the network) |
+| Vulnerable dependencies (optional, `--audit`) | [CWE-1395](https://cwe.mitre.org/data/definitions/1395.html) | known advisories for the packages in your lock file: `npm audit` for npm, OSV.dev for Go, Python, PHP, Rust, Ruby and Java (the one feature that uses the network) |
 | Mass assignment | [CWE-915](https://cwe.mitre.org/data/definitions/915.html) | the whole request body written to the database (`User.create(req.body)`, `data: body`, `new User(req.body)`) |
 | Prototype pollution | [CWE-1321](https://cwe.mitre.org/data/definitions/1321.html) | request data deep-merged (`_.merge`, `deepmerge`, `$.extend(true, ...)`) or used as the keys of `a[k1][k2] = v` |
 | Webhook without signature check | [CWE-345](https://cwe.mitre.org/data/definitions/345.html) | Stripe / Lemon Squeezy / Paddle handlers that act on payment events without verifying the signature |
@@ -218,7 +218,7 @@ npm run scan -- scan ./my-express-app --format html
 npm run scan -- scan ./my-express-app --fail-on high
 npm run scan -- scan ./my-express-app --changed-since origin/main   # report only files changed vs. a branch
 npm run scan -- scan ./my-express-app --format markdown             # PR-comment style report (also: github = annotations)
-npm run scan -- scan ./my-express-app --audit                       # also known-vulnerable dependencies (runs `npm audit`: the one network call)
+npm run scan -- scan ./my-express-app --audit                       # also known-vulnerable dependencies (npm audit / OSV.dev: the one network call)
 ```
 
 Every format includes a **0-100 score** (also shown as a colored line at the

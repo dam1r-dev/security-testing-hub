@@ -2,6 +2,7 @@ import * as fs from "fs";
 import * as path from "path";
 import chalk from "chalk";
 import { auditResults } from "./audit";
+import { osvResults } from "./osv";
 import {
   applyBaseline,
   BaselineError,
@@ -22,6 +23,7 @@ import {
   computeScore,
   coverageNotes,
   Finding,
+  ScanResult,
   ScanSummary,
   Severity,
   ScoreColor,
@@ -156,11 +158,19 @@ export function runScan(targetPath: string, options: ScanCommandOptions): number
   // an untouched one); --changed-since only narrows what is reported.
   let rawSummary = scanPath(targetPath, { ignore: options.ignore, includeTests: options.includeTests, config });
   if (options.audit) {
-    const audit = auditResults(path.resolve(fs.statSync(targetPath).isDirectory() ? targetPath : path.dirname(targetPath)));
-    if (audit.warning) process.stderr.write(chalk.yellow(`${audit.warning}\n`));
-    rawSummary.results.push(...audit.results);
-    rawSummary.filesScanned += audit.results.length;
-    rawSummary.findingsCount += audit.results.reduce((sum, r) => sum + r.findings.length, 0);
+    const projectDir = path.resolve(fs.statSync(targetPath).isDirectory() ? targetPath : path.dirname(targetPath));
+    // npm projects go through `npm audit`; Go, Python, PHP, Rust, Ruby and Java through OSV.dev
+    const npm = fs.existsSync(path.join(projectDir, "package.json")) ? auditResults(projectDir) : { results: [] as ScanResult[], warning: undefined };
+    const osv = osvResults(projectDir);
+    const warnings = [npm.warning, ...osv.warnings].filter((w): w is string => !!w);
+    const results = [...npm.results, ...osv.results];
+    if (warnings.length === 0 && !fs.existsSync(path.join(projectDir, "package.json")) && osv.checked === 0) {
+      warnings.push("--audit: no dependency list found here (package-lock.json, go.mod, requirements.txt, poetry.lock, composer.lock, Cargo.lock, Gemfile.lock, pom.xml...).");
+    }
+    for (const warning of warnings) process.stderr.write(chalk.yellow(`${warning}\n`));
+    rawSummary.results.push(...results);
+    rawSummary.filesScanned += results.length;
+    rawSummary.findingsCount += results.reduce((sum, r) => sum + r.findings.length, 0);
   }
   if (baseline) rawSummary = applyBaseline(rawSummary, baseline, scanRoot);
   const summary = filterSummary(rawSummary, { minSeverity: severity, files: changed });
