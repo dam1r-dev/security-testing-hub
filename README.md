@@ -31,7 +31,7 @@ response bodies, `exec()` with interpolated input) because that's what's
 common in training data. This tool is a fast, local pre-commit/CI check
 tuned for exactly the patterns that show up in "vibe-coded" web apps.
 
-## What it detects (37 rules)
+## What it detects (39 rules)
 
 | Vulnerability | CWE | Analyzer |
 |---|---|---|
@@ -44,6 +44,8 @@ tuned for exactly the patterns that show up in "vibe-coded" web apps.
 | IDOR | [CWE-639](https://cwe.mitre.org/data/definitions/639.html) | route heuristic (id-like param, no ownership check) |
 | Broken Access Control | [OWASP A01:2021](https://owasp.org/Top10/A01_2021-Broken_Access_Control/) | route heuristic (admin-looking path, no auth check) |
 | Sensitive data in the response (Java) | [CWE-201](https://cwe.mitre.org/data/definitions/201.html) | a Spring controller returns an entity with a password hash or personal number |
+| Unsafe GitHub Actions workflow | [CWE-78](https://cwe.mitre.org/data/definitions/78.html) | `${{ github.event.pull_request.title }}` inside `run:`, `pull_request_target` that checks out the pull request's code, `write-all`, third-party actions on a tag, `curl \| sh` |
+| Unsafe container image | [CWE-250](https://cwe.mitre.org/data/definitions/250.html) | a Dockerfile that runs the app as root, builds on `:latest`, or pipes a download into a shell (secrets in `ENV` / `ARG` are `hardcoded-secret`) |
 | Insecure Role Assignment | [CWE-639](https://cwe.mitre.org/data/definitions/639.html) | pattern match (role/admin field read from client input) |
 | Insecure File Upload | [CWE-434](https://cwe.mitre.org/data/definitions/434.html) | pattern match (upload filter trusts Content-Type only) |
 | Username Enumeration | [CWE-203](https://cwe.mitre.org/data/definitions/203.html) | pattern match (distinct login error messages) |

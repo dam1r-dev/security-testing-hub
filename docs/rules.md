@@ -469,6 +469,37 @@ A route or a call that hands the inside of the server to whoever asks: the devel
   no login, role or token and are not registered inside an `if (NODE_ENV !== "production")` / `if app.debug:`.
 - **GraphQL introspection / GraphiQL / Playground** (low, low confidence): `new ApolloServer({ introspection: true })`, `graphqlHTTP({ graphiql: true })` with no `NODE_ENV` condition.
 
+## `insecure-ci-workflow` (critical / high / medium / low) — GitHub Actions workflows
+
+The workflows in `.github/workflows/` of the scanned folder are read line by line. What is reported:
+
+| Pattern | Severity |
+|---|---|
+| **Script injection**: `${{ github.event.pull_request.title }}`, `...body`, `github.head_ref`, issue / comment / review / discussion text, commit messages, `workflow_run` branch names inside `run:` or an `actions/github-script` `script:`. Whoever opens the issue or pull request chooses that text, and it is pasted into the script before it runs | critical on `pull_request_target`, `workflow_run`, `issue_comment`, `issues`, `discussion` (they run with your secrets and a write token); high otherwise |
+| **Pwn request**: `pull_request_target` or `workflow_run` plus `actions/checkout` with `ref:` set to the pull request's head: the stranger's code then runs with your secrets (`npm install` alone runs its scripts) | critical (confidence medium: a job guarded by a label check is still reported) |
+| `permissions: write-all` | medium |
+| A third-party action on a branch (`@main`, `@master`) / on a tag; `actions/*` and `github/*`, local actions and full commit SHAs are fine | medium / low |
+| `curl ... \| sh` (or `wget`, `bash`) in `run:` | medium |
+| `continue-on-error: true` on a security check (Semgrep, Trivy, CodeQL, ZAP, Snyk, gitleaks, `npm audit`, security-hub...) | low |
+
+Not reported: expressions in `if:`, `env:` and `with:` (passing text through `env:` is the fix), `inputs.*` (only people with write
+access can set them), `github.sha` and other values nobody outside chooses. Not checked: reusable workflows called from other
+repositories, and composite actions in `.github/actions/`.
+
+## `insecure-container` (medium / low) — Dockerfiles
+
+`Dockerfile`, `Containerfile`, `Dockerfile.prod`, `api.Dockerfile`...; development variants (`Dockerfile.dev`, `.test`, `.ci`,
+`.devcontainer`) are skipped.
+
+| Pattern | Severity |
+|---|---|
+| The final stage runs as root: no `USER` instruction (unless the base image is a `nonroot` / distroless / Chainguard one), or `USER root` / `USER 0` last | medium |
+| A base image with no tag or `:latest` (`@sha256:` digests, `scratch`, earlier build stages and `${ARG}` images are fine) | low |
+| `RUN curl ... \| sh` | low |
+
+A secret written into `ENV` or `ARG` (`ENV JWT_SECRET=...`) is reported as `hardcoded-secret` (high): every layer can be read by
+whoever pulls the image (`docker history`). Values taken from a build argument (`ENV JWT_SECRET=${JWT_SECRET}`) are not reported.
+
 ## `missing-security-headers` (low) — project-wide
 
 A web app that serves pages (`res.render`, `render_template`, `express.static`, `HTMLResponse`, `StaticFiles`) and never sets Content-Security-Policy, X-Content-Type-Options, X-Frame-Options or Strict-Transport-Security.

@@ -180,6 +180,16 @@ const RULE_DESCRIPTIONS: Record<VulnerabilityType, { name: string; description: 
     description: "The web app never sets Content-Security-Policy, X-Content-Type-Options, X-Frame-Options or Strict-Transport-Security, so the browser has no second line of defence.",
     helpUri: "https://cwe.mitre.org/data/definitions/693.html",
   },
+  "insecure-ci-workflow": {
+    name: "Unsafe GitHub Actions workflow",
+    description: "A workflow runs text from a pull request or issue as a shell command, runs untrusted pull request code with secrets, or pulls code it does not pin.",
+    helpUri: "https://cwe.mitre.org/data/definitions/78.html",
+  },
+  "insecure-container": {
+    name: "Unsafe container image",
+    description: "The Dockerfile runs the app as root, builds on an unpinned base image, or pipes a downloaded script into a shell.",
+    helpUri: "https://cwe.mitre.org/data/definitions/250.html",
+  },
   "debug-mode": {
     name: "Debug mode enabled",
     description: "The development server or framework debug mode is on, which exposes an interactive debugger or detailed errors to visitors.",

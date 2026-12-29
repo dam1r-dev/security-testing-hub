@@ -19,6 +19,10 @@ Both packages (`security-hub-scanner`, `security-hub`) are released together at 
   standard-library advisories), pinned `requirements*.txt`, `poetry.lock`, `uv.lock`, `Pipfile.lock`, `composer.lock`, `Cargo.lock`,
   `Gemfile.lock`, `gradle.lockfile`, `pom.xml`, and every library inside a Spring Boot jar already built in `target/` or `build/libs/`
   (that is where Tomcat, Jackson and Spring Security versions live). npm projects still use `npm audit`.
+- Two new rules (39 in all). `insecure-ci-workflow`: GitHub Actions script injection (`${{ github.event.pull_request.title }}` in `run:` or
+  `github-script`), `pull_request_target` / `workflow_run` that check out the pull request's code, `permissions: write-all`, third-party
+  actions on a branch or tag, `curl | sh`, security checks with `continue-on-error`. `insecure-container`: Dockerfiles that run as root,
+  build on `:latest` or pipe a download into a shell; secrets in `ENV` / `ARG` are reported as `hardcoded-secret`.
 - `csrf` (Spring): no longer reported for a stateless API that authenticates with a bearer token (`oauth2ResourceServer`, a JWT filter
   before the login filter) and has no cookie login (`formLogin`, `httpBasic`, `rememberMe`, `oauth2Login`, a token read from a cookie).
 
