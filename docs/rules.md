@@ -317,6 +317,10 @@ is vendored into your repository, and packages installed outside `package.json`.
 | Rust / Ruby | `Cargo.lock` / `Gemfile.lock` |
 | Java | `gradle.lockfile`; `pom.xml` (the parent, where Spring Boot's starter parent is checked as `spring-boot`, and dependencies with a version, `${properties}` resolved, test scope skipped); a **Spring Boot jar or war already built** in `target/` or `build/libs/`: every library inside it, from its `pom.properties` or, for libraries built without Maven (Spring Framework, Tomcat, Netty...), its file name |
 
+The scanned folder and the folders up to three levels below it are read (a `backend/` next to a `frontend/`; never `node_modules`, `vendor`,
+`target`, `build`, `.venv`), and `npm audit` runs in each folder that has a `package.json`. Requirements without `==` and a `pyproject.toml`
+without a lock file are named in a warning: what gets installed there is not known, so it is not checked.
+
 Maven has no lock file, and most versions in a Spring Boot project come from the parent: Tomcat, Jackson or Spring
 Security are not in `pom.xml` at all. The built jar holds exactly what ships, so build it (`mvn package`) before
 `--audit`; without one the scan says how many dependencies it could not see, and warns when the jar is older than

@@ -70,6 +70,7 @@ describe("secrets with a fallback written in the code", () => {
         "const t = process.env.JWT_SECRET || `${prefix}-x`;",
         "// const old = process.env.JWT_SECRET || 'commented-out';",
         "const d = process.env.DEV_ONLY_JWT_SECRET || 'dev';",
+        "const useSecret = (process.env.USE_SECRET ?? '0') === '1';",
       ],
       "main.go": ["package main", 'import "os"', 'func init() { os.Setenv("JWT_SECRET", "x-for-the-test-run") }'],
       "src/main/resources/application.properties": ["app.jwt.secret=${JWT_SECRET}", "server.port=${PORT:8080}", "# app.jwt.secret=${JWT_SECRET:old}"],

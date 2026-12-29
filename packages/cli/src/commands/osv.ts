@@ -317,9 +317,74 @@ function builtJars(dir: string): string[] {
   return jars;
 }
 
-/** Every pinned dependency we can read in `dir`, and notes about what could not be read. */
-export function collectPackages(dir: string): { packages: Package[]; notes: string[] } {
+const MANIFESTS = new Set([
+  "package.json", "go.mod", "poetry.lock", "uv.lock", "Pipfile.lock", "composer.lock", "Cargo.lock", "Gemfile.lock", "gradle.lockfile", "pom.xml",
+  "pyproject.toml", "build.gradle", "build.gradle.kts",
+]);
+const SKIP_DIRS = new Set(["node_modules", "vendor", "target", "build", "dist", "out", ".git", ".venv", "venv", "env", "__pycache__", ".next", ".gradle", "site-packages"]);
+
+/**
+ * The folders under `root` (itself included, at most 3 levels down) that hold a dependency list: in a monorepo or a
+ * backend/ + frontend/ project the manifests are not in the root.
+ */
+export function dependencyDirs(root: string, maxDepth = 3): string[] {
+  const found: string[] = [];
+  const walk = (dir: string, depth: number): void => {
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    if (entries.some((e) => e.isFile() && (MANIFESTS.has(e.name) || /^requirements[\w.-]*\.txt$/i.test(e.name)))) found.push(dir);
+    if (depth >= maxDepth) return;
+    for (const e of entries) if (e.isDirectory() && !SKIP_DIRS.has(e.name) && !e.name.startsWith(".")) walk(path.join(dir, e.name), depth + 1);
+  };
+  walk(root, 0);
+  return found;
+}
+
+/** requirements*.txt lines that name a package without an exact version: what pip installs there is not known. */
+function unpinnedRequirements(dir: string): number {
+  let count = 0;
+  try {
+    for (const name of fs.readdirSync(dir).filter((n) => /^requirements[\w.-]*\.txt$/i.test(n) && !/dev|test|lint|doc/i.test(n))) {
+      for (const raw of (read(path.join(dir, name)) ?? "").split("\n")) {
+        const line = raw.replace(/#.*$/, "").trim();
+        if (/^[A-Za-z0-9][\w.-]*(?:\[[^\]]*\])?(?:\s*(?:[<>!~]=?|>)[^=]*)?$/.test(line) && !/===?/.test(line)) count += 1;
+      }
+    }
+  } catch {
+    // no folder
+  }
+  return count;
+}
+
+/** Every pinned dependency in `root` and the folders below it that hold one, and notes about what could not be read. */
+export function collectPackages(root: string): { packages: Package[]; notes: string[] } {
+  const packages: Package[] = [];
   const notes: string[] = [];
+  for (const dir of dependencyDirs(root)) {
+    const part = collectIn(dir);
+    packages.push(...part.packages);
+    const where = path.relative(root, dir).split(path.sep).join("/");
+    notes.push(...part.notes.map((n) => (where ? n.replace(/^--audit: /, `--audit (${where}): `) : n)));
+  }
+  return { packages, notes };
+}
+
+function collectIn(dir: string): { packages: Package[]; notes: string[] } {
+  const notes: string[] = [];
+  const unpinned = unpinnedRequirements(dir);
+  if (unpinned > 0) {
+    notes.push(
+      `--audit: requirements.txt lists ${unpinned} package(s) without an exact version (==), so which version gets installed is not known and they are not checked. ` +
+        "Pin them (pip freeze > requirements.txt) or use a lock file (poetry.lock, uv.lock).",
+    );
+  }
+  if (fs.existsSync(path.join(dir, "pyproject.toml")) && !["poetry.lock", "uv.lock", "Pipfile.lock"].some((l) => fs.existsSync(path.join(dir, l))) && !fs.readdirSync(dir).some((n) => /^requirements/i.test(n))) {
+    notes.push("--audit: pyproject.toml has no lock file next to it (poetry.lock, uv.lock), so the installed versions are not known and are not checked.");
+  }
   const packages = [
     ...goMod(dir),
     ...requirements(dir),

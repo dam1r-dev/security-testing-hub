@@ -587,6 +587,31 @@ vulnerable apps (java-sec-code, WebGoat, DVJA) and Snyk's java-goof, and real Sp
 - **Parity:** the browser build (WebAssembly) and the native build give identical findings on `examples/vulnerable-java-app` (the web-parity test).
 - **Speed:** the Benchmark (2 770 files) takes 30 s here, halo (1 775 files) 23 s; the other nine projects 0.1-8 s each.
 
+### Round 21 — env-fallback secrets, CI workflows, Dockerfiles, OSV audit (unreleased)
+
+Corpus 10: 15 small public projects found by stack (Spring Boot + JWT, Django REST, FastAPI, Flask, Laravel, Node/Next, Go;
+each with a Dockerfile, a compose file or workflows), shallow clones, nothing installed or run. One more did not clone.
+
+- **New findings (fallback secrets, `insecure-ci-workflow`, `insecure-container`, `csrf`), first pass: 28** — 17 real,
+  7 reasonable, 4 false positives. False positives: a Django image that ends with `USER root` but steps down with `gosu` in its
+  entrypoint; `postgres:16` (its entrypoint switches to the `postgres` user); `USE_SECRET = os.environ.get("USE_SECRET", "0") == "1"`
+  twice (a switch, not a secret). Reasonable: nginx / Caddy / Apache images without `USER` (their master process is root, the
+  workers are not), and `github.head_ref` in a workflow whose `on:` also has `workflow_call`.
+- **Fixed:** images that drop root themselves (postgres, mysql, mariadb, mongo, redis, rabbitmq, ...), `gosu` / `su-exec` /
+  `setpriv` in the Dockerfile, `USER` inherited from an earlier stage (`FROM base AS production`), web servers with a root master
+  rated low, boolean fallbacks skipped, pull request text in workflows no outsider can trigger skipped, reusable-only workflows
+  rated medium with low confidence.
+- **Second pass: 23** — 17 real, 6 reasonable (the web servers, now low), 0 false positives. Real: 9 images running the app as
+  root, an unpinned `puppeteer:latest`, 5 third-party actions on a tag, a `${{ github.head_ref }}` pasted into `run:` on
+  `pull_request`, and `secret: ${JWT_SECRET:...}` in a Spring `application.yml`.
+- **`--audit` (OSV.dev):** the first run found vulnerable dependencies in 4 of 15 projects and said "no dependency list found" for
+  the rest: the manifests lived in `backend/`, `frontend/`, `real/` or `src/`, and three `requirements.txt` had no versions at all.
+  Now folders up to three levels down are read (not `node_modules`, `vendor`, `target`, `.venv`...), `npm audit` runs in each
+  folder with a `package.json`, and unpinned requirements or a `pyproject.toml` without a lock file are named in the warning.
+  Second run: 12 of 15 projects with findings (e.g. `laravel/framework@6.9.0`, `python-jose@3.5.0`, `spring-boot@4.0.1`, all
+  critical); the three without are honest (no pinned versions, or no lock file). Two critical ones were checked by hand against
+  their OSV entries.
+
 ## What the scanner still misses (false negatives)
 
 After round 3, the remaining misses in the two deliberately vulnerable apps are

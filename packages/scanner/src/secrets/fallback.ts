@@ -121,6 +121,8 @@ export function findEnvFallbacks(text: string, syntax: FallbackSyntax): EnvFallb
       const value = m[pattern.value] ?? "";
       // empty, a nested reference (`${OTHER}`, `$X`) or a template substitution: no secret is written here
       if (value.trim() === "" || /^\s*\$|\$\{/.test(value)) continue;
+      // `USE_SECRET = os.environ.get("USE_SECRET", "0") == "1"`: a switch, not a secret
+      if (/^(?:true|false|yes|no|on|off|0|1|enabled?|disabled?)$/i.test(value.trim())) continue;
       const lineStart = text.lastIndexOf("\n", m.index - 1) + 1;
       if (COMMENT_LINE[syntax].test(text.slice(lineStart, m.index + 1))) continue;
       if (NOT_A_SECRET_NAME.test(name)) continue;

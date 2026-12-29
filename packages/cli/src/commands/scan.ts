@@ -2,7 +2,7 @@ import * as fs from "fs";
 import * as path from "path";
 import chalk from "chalk";
 import { auditResults } from "./audit";
-import { osvResults } from "./osv";
+import { dependencyDirs, osvResults } from "./osv";
 import {
   applyBaseline,
   BaselineError,
@@ -160,11 +160,17 @@ export function runScan(targetPath: string, options: ScanCommandOptions): number
   if (options.audit) {
     const projectDir = path.resolve(fs.statSync(targetPath).isDirectory() ? targetPath : path.dirname(targetPath));
     // npm projects go through `npm audit`; Go, Python, PHP, Rust, Ruby and Java through OSV.dev
-    const npm = fs.existsSync(path.join(projectDir, "package.json")) ? auditResults(projectDir) : { results: [] as ScanResult[], warning: undefined };
+    // (in every folder that holds a package.json, so a frontend/ next to a backend/ is checked too)
+    const npmDirs = dependencyDirs(projectDir).filter((dir) => fs.existsSync(path.join(dir, "package.json")));
+    const npm = npmDirs.map((dir) => {
+      const result = auditResults(dir);
+      const where = path.relative(projectDir, dir).split(path.sep).join("/");
+      return { results: result.results, warning: result.warning && where ? result.warning.replace(/^--audit: /, `--audit (${where}): `) : result.warning };
+    });
     const osv = osvResults(projectDir);
-    const warnings = [npm.warning, ...osv.warnings].filter((w): w is string => !!w);
-    const results = [...npm.results, ...osv.results];
-    if (warnings.length === 0 && !fs.existsSync(path.join(projectDir, "package.json")) && osv.checked === 0) {
+    const warnings = [...npm.map((n) => n.warning), ...osv.warnings].filter((w): w is string => !!w);
+    const results: ScanResult[] = [...npm.flatMap((n) => n.results), ...osv.results];
+    if (warnings.length === 0 && npmDirs.length === 0 && osv.checked === 0) {
       warnings.push("--audit: no dependency list found here (package-lock.json, go.mod, requirements.txt, poetry.lock, composer.lock, Cargo.lock, Gemfile.lock, pom.xml...).");
     }
     for (const warning of warnings) process.stderr.write(chalk.yellow(`${warning}\n`));

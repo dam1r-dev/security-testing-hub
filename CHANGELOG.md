@@ -18,7 +18,8 @@ Both packages (`security-hub-scanner`, `security-hub`) are released together at 
 - `scan --audit` checks Go, Python, PHP, Rust, Ruby and Java dependencies too, against OSV.dev: `go.mod` (and the Go toolchain for
   standard-library advisories), pinned `requirements*.txt`, `poetry.lock`, `uv.lock`, `Pipfile.lock`, `composer.lock`, `Cargo.lock`,
   `Gemfile.lock`, `gradle.lockfile`, `pom.xml`, and every library inside a Spring Boot jar already built in `target/` or `build/libs/`
-  (that is where Tomcat, Jackson and Spring Security versions live). npm projects still use `npm audit`.
+  (that is where Tomcat, Jackson and Spring Security versions live), in the scanned folder and up to three levels below it.
+  npm projects still use `npm audit`, now in every folder with a `package.json`. Unpinned requirements and a `pyproject.toml` without a lock file are named.
 - Two new rules (39 in all). `insecure-ci-workflow`: GitHub Actions script injection (`${{ github.event.pull_request.title }}` in `run:` or
   `github-script`), `pull_request_target` / `workflow_run` that check out the pull request's code, `permissions: write-all`, third-party
   actions on a branch or tag, `curl | sh`, security checks with `continue-on-error`. `insecure-container`: Dockerfiles that run as root,

@@ -120,6 +120,26 @@ describe("collectPackages", () => {
   });
 });
 
+describe("dependency folders", () => {
+  it("finds manifests in backend/ and frontend/ folders, skips node_modules and vendor, and says when versions are not pinned", () => {
+    const dir = project({
+      "backend/requirements.txt": "fastapi\nuvicorn>=0.20\nsqlalchemy==2.0.0\n",
+      "backend/app/sub/deeper/go.mod": "module too/deep\nrequire a.b/c v1.0.0\n",
+      "services/api/go.mod": "module x\nrequire github.com/gin-gonic/gin v1.9.0\n",
+      "frontend/node_modules/x/go.mod": "module hidden\nrequire a.b/c v1.0.0\n",
+      "lab/pyproject.toml": "[project]\nname = 'x'\n",
+    });
+    const { packages, notes } = collectPackages(dir);
+    expect(packages.map((p) => `${p.name}@${p.version}`).sort()).toEqual(["github.com/gin-gonic/gin@1.9.0", "sqlalchemy@2.0.0"]);
+    expect(notes).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("--audit (backend): requirements.txt lists 2 package(s) without an exact version"),
+        expect.stringContaining("--audit (lab): pyproject.toml has no lock file"),
+      ]),
+    );
+  });
+});
+
 describe("osvFindings", () => {
   const pkg = (name: string, version: string, ecosystem: Package["ecosystem"] = "Maven"): Package => ({ ecosystem, name, version, file: "/p/pom.xml", line: 3 });
 

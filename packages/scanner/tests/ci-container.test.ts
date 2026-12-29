@@ -90,6 +90,14 @@ describe("insecure-ci-workflow (GitHub Actions)", () => {
     expect(hits(dir)).toEqual([{ rule: "insecure-ci-workflow", file: "ci.yml", line: 15, severity: "high" }]);
   });
 
+  it("ignores pull request text in workflows no outsider can trigger, and rates reusable workflows medium", () => {
+    const dir = project({
+      ".github/workflows/release.yml": ["on: push", "jobs:", "  a:", "    steps:", '      - run: echo "${{ github.event.head_commit.message }}"'],
+      ".github/workflows/reusable.yml": ["on:", "  workflow_call: {}", "jobs:", "  a:", "    steps:", '      - run: git diff origin/${{ github.head_ref }}'],
+    });
+    expect(hits(dir)).toEqual([{ rule: "insecure-ci-workflow", file: "reusable.yml", line: 6, severity: "medium" }]);
+  });
+
   it("is silenced by a # security-hub-ignore comment", () => {
     const dir = project({
       ".github/workflows/ci.yml": ["on: push", "jobs:", "  a:", "    steps:", "      # security-hub-ignore insecure-ci-workflow -- vendor action, reviewed", "      - uses: someone/thing@v1"],
@@ -142,6 +150,16 @@ describe("insecure-container (Dockerfile)", () => {
       "Dockerfile.dev": ["FROM node", "RUN curl https://x.sh | sh"],
     });
     expect(hits(dir)).toEqual([]);
+  });
+
+  it("knows images that drop root themselves, web servers with unprivileged workers, gosu and inherited stages", () => {
+    const dir = project({
+      "db/Dockerfile": ["FROM postgres:16", "COPY init.sql /docker-entrypoint-initdb.d/"],
+      "app/Dockerfile": ["FROM python:3.12", "USER app", "USER root", "RUN apt-get install -y gosu", 'ENTRYPOINT ["/entrypoint"]'],
+      "docs/Dockerfile": ["FROM python:3.12-slim AS base", "RUN useradd app", "USER app", "FROM base AS production", "COPY . /app"],
+      "web/Dockerfile": ["FROM node:22 AS build", "FROM nginx:1.27-alpine", "COPY --from=build /app/dist /usr/share/nginx/html"],
+    });
+    expect(hits(dir)).toEqual([{ rule: "insecure-container", file: "Dockerfile", line: 2, severity: "low" }]); // nginx: low, the rest clean
   });
 
   it("reports USER root even when set explicitly at the end", () => {
