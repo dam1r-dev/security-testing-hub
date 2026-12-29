@@ -131,6 +131,14 @@ function baseBaseline(scanner, baseRef, scanRoot, deps) {
   return scanner.parseBaseline(text, `${relative} on ${baseRef}`);
 }
 
+function realpath(file) {
+  try {
+    return fs.realpathSync.native(file);
+  } catch {
+    return path.resolve(file);
+  }
+}
+
 // Workflow-command escaping (https://github.com/actions/toolkit/blob/main/packages/core/src/command.ts): file names and
 // comment text come from the pull request, so they must not be able to end the command or start another one.
 function escapeData(text) {
@@ -251,6 +259,17 @@ async function run(env, overrides = {}) {
   // `true` from the input wins; otherwise the project's setting decides (an input left at its default `false` cannot say "no").
   const includeTests = parseBool(env.INPUT_INCLUDE_TESTS, false) ? true : undefined;
   let raw = scanner.scanPath(target, { ignore: parseList(env.INPUT_IGNORE), includeTests, config });
+  // Only directives that hid a finding matter: the text in a test fixture or a string literal hides nothing.
+  if (suppressions.comments.length > 0) {
+    const hiding = new Set(raw.results.filter((r) => r.suppressed > 0).map((r) => realpath(r.file)));
+    let top = workspace;
+    try {
+      top = inWorkspace.exec("git", ["rev-parse", "--show-toplevel"]).trim();
+    } catch {
+      // not a git checkout: paths are relative to the workspace
+    }
+    suppressions.comments = suppressions.comments.filter((c) => hiding.has(realpath(path.resolve(top, c.file))));
+  }
   // Findings the project already knew about when it adopted the scanner (.security-hub-baseline.json) are not reported again.
   // On a pull request the base branch's baseline counts, not the one in the pull request.
   if (parseBool(env.INPUT_BASELINE, true) && typeof scanner.loadBaseline === "function") {

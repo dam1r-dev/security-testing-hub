@@ -257,6 +257,16 @@ describe("GitHub Action orchestrator (action/run.js)", () => {
       expect(calls[1]?.body?.body ?? "").toContain("`src/new.js:1` adds `// security-hub-ignore sql-injection -- trust me`");
     });
 
+    it("lists only directives that hide a finding, not the text of a test or a string", async () => {
+      write("tests/fixture.test.js", 'const sample = "// security-hub-ignore xss";\n');
+      write("src/other.js", 'const note = "see // security-hub-ignore in the docs";\n');
+      git("add", "-A");
+      git("commit", "-q", "-m", "mentions");
+      await exec(baseEnv());
+      expect(logs.some((l) => l.includes("Suppression added"))).toBe(false);
+      expect(calls[1]?.body?.body ?? "").not.toContain("Suppressions changed");
+    });
+
     it("escapes what the pull request controls in the workflow command", () => {
       const fake = {
         exec: () => "diff --git a/x b/x\n--- a/x\n+++ b/we,ird:name.js\n@@ -0,0 +5 @@\n+x(); // security-hub-ignore %0A::error::boom\n",
