@@ -24,7 +24,8 @@
           "nosql-injection", "insecure-deserialization", "xxe", "hardcoded-secret", "supabase-rls", "supabase-auth",
           "firebase-rules", "insecure-cors", "insecure-jwt", "missing-rate-limit", "exposed-files", "vulnerable-dependency",
           "mass-assignment", "sensitive-data-exposure", "prototype-pollution", "webhook-signature", "insecure-token-storage", "debug-mode",
-          "weak-crypto", "insecure-cookie", "tls-verification", "regex-injection", "debug-endpoint", "missing-security-headers", "insecure-ci-workflow", "insecure-container"
+          "weak-crypto", "insecure-cookie", "tls-verification", "regex-injection", "debug-endpoint", "missing-security-headers", "insecure-ci-workflow", "insecure-container",
+          "prompt-injection", "insecure-llm-output", "llm-excessive-agency", "ai-agent-config", "suspicious-dependency"
         ]
       }
     },

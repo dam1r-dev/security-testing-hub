@@ -31,7 +31,7 @@ response bodies, `exec()` with interpolated input) because that's what's
 common in training data. This tool is a fast, local pre-commit/CI check
 tuned for exactly the patterns that show up in "vibe-coded" web apps.
 
-## What it detects (39 rules)
+## What it detects (44 rules)
 
 | Vulnerability | CWE | Analyzer |
 |---|---|---|
@@ -46,6 +46,11 @@ tuned for exactly the patterns that show up in "vibe-coded" web apps.
 | Sensitive data in the response (Java) | [CWE-201](https://cwe.mitre.org/data/definitions/201.html) | a Spring controller returns an entity with a password hash or personal number |
 | Unsafe GitHub Actions workflow | [CWE-78](https://cwe.mitre.org/data/definitions/78.html) | `${{ github.event.pull_request.title }}` inside `run:`, `pull_request_target` that checks out the pull request's code, `write-all`, third-party actions on a tag, `curl \| sh` |
 | Unsafe container image | [CWE-250](https://cwe.mitre.org/data/definitions/250.html) | a Dockerfile that runs the app as root, builds on `:latest`, or pipes a download into a shell (secrets in `ENV` / `ARG` are `hardcoded-secret`) |
+| Prompt injection (LLM01) | [OWASP LLM01](https://genai.owasp.org/llmrisk/llm01-prompt-injection/) | request input written into the system prompt (OpenAI, Anthropic, Vercel AI SDK, Gemini, LangChain, Python and JS); rated high when the model has tools |
+| Model output used unsafely (LLM05) | [OWASP LLM05](https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/) | the model's answer passed to `eval`, `exec`, raw SQL, a file path, or `dangerouslySetInnerHTML` / `innerHTML` in a chat UI |
+| Tool gives the model too much power (LLM06) | [OWASP LLM06](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/) | AI SDK `tool()`, MCP `server.tool()`, LangChain / FastMCP / OpenAI Agents tools that run a shell, SQL, a file read or a fetch with the model's arguments |
+| Unsafe AI agent configuration | [CWE-1427](https://cwe.mitre.org/data/definitions/1427.html) | hidden Unicode in `AGENTS.md` / `.cursorrules` / `CLAUDE.md` (rules file backdoor), injected instructions, unpinned `npx -y` MCP servers, secrets in `.mcp.json`, `chat.tools.autoApprove`; bidi overrides in code (Trojan Source) |
+| Suspicious dependency (`--audit`) | [CWE-1357](https://cwe.mitre.org/data/definitions/1357.html) | a dependency npm / PyPI does not know (a name an AI invented: slopsquatting), one letter off a popular package, or almost never downloaded |
 | Insecure Role Assignment | [CWE-639](https://cwe.mitre.org/data/definitions/639.html) | pattern match (role/admin field read from client input) |
 | Insecure File Upload | [CWE-434](https://cwe.mitre.org/data/definitions/434.html) | pattern match (upload filter trusts Content-Type only) |
 | Username Enumeration | [CWE-203](https://cwe.mitre.org/data/definitions/203.html) | pattern match (distinct login error messages) |

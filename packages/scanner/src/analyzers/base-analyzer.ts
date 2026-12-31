@@ -39,6 +39,11 @@ export interface AnalyzerConfig {
    */
   paramKeys?: readonly string[];
   messageFor: (taintedVia: string) => string;
+  /**
+   * Only the nodes isSource matches start a flow: no request parameters destructured in the handler's signature and no
+   * calls to helpers that return request input. For rules whose source is not the request (an LLM's answer).
+   */
+  onlyOwnSources?: boolean;
 }
 
 /**
@@ -75,9 +80,9 @@ export abstract class BaseAnalyzer implements Analyzer {
       checkBudgetNow(); // one iteration per function: a file of 300 000 functions must not hold the scan
       const ownSources = info ? info.sourcesIn(scope, cfg.isSource) : findNodes(scope, cfg.isSource);
       // `getId(req)` where getId returns request input is as much a source as `req.params.id`
-      const returned = info ? sourceReturningCalls(scope, info) : [];
+      const returned = info && !cfg.onlyOwnSources ? sourceReturningCalls(scope, info) : [];
       const sources = returned.length > 0 ? [...ownSources, ...returned] : ownSources;
-      const origins = requestParamOrigins(scope, cfg.paramKeys);
+      const origins = cfg.onlyOwnSources ? [] : requestParamOrigins(scope, cfg.paramKeys);
       if (sources.length === 0 && origins.length === 0) continue; // nothing user-controlled in this function
       const pairs = analyzeFunctionBody(scope, cfg.isSource, cfg.isSink, {
         sources,

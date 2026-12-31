@@ -4,6 +4,16 @@ Both packages (`security-hub-scanner`, `security-hub`) are released together at 
 
 ## Unreleased
 
+- Five new rules (44 in all) for applications built on language models and for AI coding agents, after the OWASP Top 10 for LLM
+  Applications (2026) and this year's attacks on agents: `prompt-injection` (request input in the system prompt; high when the model
+  has tools), `insecure-llm-output` (the model's answer run as code, a shell command or SQL, used as a path, or put into a chat UI as
+  HTML), `llm-excessive-agency` (AI SDK / MCP / LangChain / FastMCP / OpenAI Agents tools that run a shell, SQL, file or fetch with the
+  model's arguments), `ai-agent-config` (hidden Unicode TAG text and injected instructions in `AGENTS.md`, `.cursorrules`, `CLAUDE.md`,
+  Copilot instructions; unpinned or plain-http MCP servers and their inline secrets; `chat.tools.autoApprove`, `bypassPermissions`),
+  and `suspicious-dependency` in `--audit` (packages npm / PyPI do not know, look-alikes of popular names, barely used packages).
+  JavaScript, TypeScript and Python. Also: open model endpoints with no sign-in and no rate limit (`missing-rate-limit`),
+  `dangerouslyAllowBrowser` (`sensitive-data-exposure`), AI-provider keys behind `NEXT_PUBLIC_` / `VITE_` (`hardcoded-secret`),
+  and Unicode bidirectional overrides in any source file (Trojan Source, `code-injection`).
 - Java: access control in Spring controllers (IDOR, admin routes without a role, entities with secrets in responses, mass assignment,
   sign-in without a rate limit), security headers switched off, open H2 console, Spring settings that show stack traces.
   New rule `sensitive-data-exposure`.

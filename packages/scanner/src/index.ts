@@ -36,11 +36,13 @@ import { PythonAnalyzer } from "./python/analyzer";
 import { PhpAnalyzer } from "./php/analyzer";
 import { GoAnalyzer } from "./go/analyzer";
 import { JavaAnalyzer } from "./java/analyzer";
+import { LlmAnalyzer } from "./analyzers/llm";
 import { InsecureCorsAnalyzer } from "./analyzers/cors";
 import { InsecureJwtAnalyzer } from "./analyzers/jwt";
 import { MissingRateLimitAnalyzer } from "./analyzers/rate-limit";
 import { scanExposedFiles } from "./backend/exposed";
 import { scanBackendConfigs } from "./backend/discover";
+import { hiddenUnicodeFindings } from "./backend/agent-config";
 import { scanEnvFiles } from "./secrets/env-files";
 import { emptyConfig, HubConfig, loadConfig } from "./config";
 import { forgetTemplates } from "./templates";
@@ -179,6 +181,7 @@ export function defaultAnalyzers(): Analyzer[] {
     new PhpAnalyzer(),
     new GoAnalyzer(),
     new JavaAnalyzer(),
+    new LlmAnalyzer(),
   ];
 }
 
@@ -222,6 +225,8 @@ export function scanSource(
   } finally {
     endBudget();
   }
+  // Invisible characters that make code read differently from how it runs (Trojan Source), in any language.
+  found.push(...hiddenUnicodeFindings(sourceCode, filePath, false));
   // Two analyzers can describe the same call (a render call whose view prints a request value AND a database row raw): the analyzers run in order of
   // confidence, so the first finding for a rule at a position is the one kept.
   const positions = new Set<string>();

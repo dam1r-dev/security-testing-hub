@@ -37,7 +37,12 @@ export type VulnerabilityType =
   | "debug-endpoint"
   | "missing-security-headers"
   | "insecure-ci-workflow"
-  | "insecure-container";
+  | "insecure-container"
+  | "prompt-injection"
+  | "insecure-llm-output"
+  | "llm-excessive-agency"
+  | "ai-agent-config"
+  | "suspicious-dependency";
 
 export type Severity = "critical" | "high" | "medium" | "low";
 

@@ -137,6 +137,25 @@ const HOW_TO_FIX: Record<VulnerabilityType, string> = {
   "insecure-container":
     "Add a non-root user to the final stage (RUN useradd --system app, then USER app, or use a -nonroot / distroless base image), pin the base " +
     "image to a version (node:22.11-slim, ideally with @sha256:...), and download install scripts to a file you check (checksum) instead of curl | sh.",
+  "prompt-injection":
+    "Keep the system prompt fixed text written in the code. Put what the user typed in a user message (role: \"user\"), never inside the system prompt or the " +
+    "instructions. If part of the instructions must vary (a language, a tone), accept only values from an allowlist. Do not rely on the prompt to keep secrets " +
+    "or enforce permissions: anything in the prompt can be read out, and anything the model may do must be checked in code.",
+  "insecure-llm-output":
+    "Treat the model's answer as input from a stranger. Never pass it to eval, new Function, exec or a raw SQL string. Render it as text, or render markdown " +
+    "and sanitize the HTML (DOMPurify / sanitize-html; no rehype-raw without rehype-sanitize). If the model must choose an action, make it pick from a fixed " +
+    "list (structured output with an enum) and map that to code you wrote.",
+  "llm-excessive-agency":
+    "Give each tool the least power that does the job: a fixed list of allowed values in its schema (enum), a read-only database user, a sandboxed folder, " +
+    "an allowlist of hosts for fetches, and no shell. Ask the user to confirm destructive or paid actions (AI SDK: needsApproval: true). Check the signed-in " +
+    "user's permissions inside the tool, not in the prompt.",
+  "ai-agent-config":
+    "Delete hidden Unicode characters from agent instruction files (AGENTS.md, CLAUDE.md, .cursorrules, copilot-instructions.md) and review any instruction " +
+    "the team did not write. Pin MCP servers to an exact version (npx -y package@1.2.3), keep their secrets in environment variables, use https for remote " +
+    "servers, and do not commit settings that approve every tool call (chat.tools.autoApprove, enableAllProjectMcpServers, bypassPermissions).",
+  "suspicious-dependency":
+    "Check the package name on npmjs.com / pypi.org before installing: AI assistants invent package names, and attackers register them. Remove a package that " +
+    "does not exist or that you did not mean (one letter off a popular name), and prefer packages with a real repository and a download history.",
   "missing-security-headers":
     "Add the standard security headers once, in one place. Express: app.use(helmet()) (npm install helmet). Flask: Talisman(app) from flask-talisman. FastAPI: a middleware " +
     "that sets Content-Security-Policy, X-Content-Type-Options: nosniff, X-Frame-Options: DENY and Strict-Transport-Security. Start the CSP in report-only mode if the app uses inline scripts, then tighten it.",

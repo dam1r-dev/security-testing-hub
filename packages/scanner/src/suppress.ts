@@ -49,6 +49,11 @@ export const RULE_IDS: readonly VulnerabilityType[] = [
   "missing-security-headers",
   "insecure-ci-workflow",
   "insecure-container",
+  "prompt-injection",
+  "insecure-llm-output",
+  "llm-excessive-agency",
+  "ai-agent-config",
+  "suspicious-dependency",
 ];
 
 // `// security-hub-ignore`, `/* security-hub-ignore */`, `// security-hub-ignore sql-injection, xss -- reason`
