@@ -612,6 +612,25 @@ each with a Dockerfile, a compose file or workflows), shallow clones, nothing in
   critical); the three without are honest (no pinned versions, or no lock file). Two critical ones were checked by hand against
   their OSV entries.
 
+### Round 22 — language-model applications and AI agent files (unreleased)
+
+Nine local projects that talk to models or define tools (18 600 files): an open-source agent harness with MCP servers
+(11 258 files), a published MCP memory server (753), a skills collection (6 220), a chess coach on OpenRouter, a voice-clone
+tool, a hackathon app, a teaching site, JumaTime and this repository.
+
+- **First pass: 10 findings, 10 false positives.** Seven Trojan Source reports on bidi characters written as *data*: the
+  character ranges of a sanitizer that strips them (`/[\u2066-\u2069]/`) and a DevTools table that names them. Three
+  `llm-excessive-agency` reports on `request(args.server, ...)` in MCP tools, a call to another MCP server by name, matched by the
+  SSRF rule's bare `request(` callee.
+- **Fixed:** a bidi character in a character-class range or alone in a string is data; tools count only real HTTP clients
+  (`fetch`, `axios`, `got`, `http(s).get`, `undici`, `ky`) as fetches.
+- **Second pass: 0 findings.** None of these projects puts request input in a system prompt or runs model output; their MCP
+  tools validate or only read. Recall is measured by the fixtures in `packages/scanner/tests/llm.test.ts` (every pattern in
+  docs/rules.md, JS/TS and Python, with clean look-alikes next to each); a public corpus of chat apps is the next step.
+- **`suspicious-dependency` (live registries):** JumaTime, the MCP server and two corpus-10 projects. One false positive:
+  `echarts` is one letter from `recharts`, and both are real. A look-alike is now reported only when the package has fewer than
+  5 000 weekly downloads (a squat has no download history). Second run: 0.
+
 ## What the scanner still misses (false negatives)
 
 After round 3, the remaining misses in the two deliberately vulnerable apps are

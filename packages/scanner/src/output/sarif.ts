@@ -190,6 +190,31 @@ const RULE_DESCRIPTIONS: Record<VulnerabilityType, { name: string; description: 
     description: "The Dockerfile runs the app as root, builds on an unpinned base image, or pipes a downloaded script into a shell.",
     helpUri: "https://cwe.mitre.org/data/definitions/250.html",
   },
+  "prompt-injection": {
+    name: "Prompt injection",
+    description: "Request input is written into the system prompt of a language model, so the caller rewrites your instructions (OWASP LLM01).",
+    helpUri: "https://genai.owasp.org/llmrisk/llm01-prompt-injection/",
+  },
+  "insecure-llm-output": {
+    name: "Model output used unsafely",
+    description: "A language model's answer is run as code, a shell command or SQL, used as a file path, or put into a page as HTML (OWASP LLM05).",
+    helpUri: "https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/",
+  },
+  "llm-excessive-agency": {
+    name: "Tool gives the model too much power",
+    description: "A tool the model can call runs a shell command, code, SQL, a file operation or a request built from arguments the model chose (OWASP LLM06).",
+    helpUri: "https://genai.owasp.org/llmrisk/llm062025-excessive-agency/",
+  },
+  "ai-agent-config": {
+    name: "Unsafe AI agent configuration",
+    description: "An AI coding agent's instructions or MCP settings hide text, carry injected instructions, run unpinned servers or approve every tool call.",
+    helpUri: "https://cwe.mitre.org/data/definitions/1427.html",
+  },
+  "suspicious-dependency": {
+    name: "Suspicious dependency",
+    description: "A dependency does not exist in the registry (a name an AI assistant invented: anyone can register it), is one letter away from a popular package, or is new and barely used.",
+    helpUri: "https://cwe.mitre.org/data/definitions/1357.html",
+  },
   "debug-mode": {
     name: "Debug mode enabled",
     description: "The development server or framework debug mode is on, which exposes an interactive debugger or detailed errors to visitors.",

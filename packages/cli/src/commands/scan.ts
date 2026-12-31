@@ -3,6 +3,7 @@ import * as path from "path";
 import chalk from "chalk";
 import { auditResults } from "./audit";
 import { dependencyDirs, osvResults } from "./osv";
+import { suspiciousDependencyResults } from "./slopsquat";
 import {
   applyBaseline,
   BaselineError,
@@ -168,8 +169,10 @@ export function runScan(targetPath: string, options: ScanCommandOptions): number
       return { results: result.results, warning: result.warning && where ? result.warning.replace(/^--audit: /, `--audit (${where}): `) : result.warning };
     });
     const osv = osvResults(projectDir);
-    const warnings = [...npm.map((n) => n.warning), ...osv.warnings].filter((w): w is string => !!w);
-    const results: ScanResult[] = [...npm.flatMap((n) => n.results), ...osv.results];
+    // packages that do not exist (names an AI invented), imitate a popular name, or almost nobody uses
+    const suspicious = suspiciousDependencyResults(projectDir);
+    const warnings = [...npm.map((n) => n.warning), ...osv.warnings, ...suspicious.warnings].filter((w): w is string => !!w);
+    const results: ScanResult[] = [...npm.flatMap((n) => n.results), ...osv.results, ...suspicious.results];
     if (warnings.length === 0 && npmDirs.length === 0 && osv.checked === 0) {
       warnings.push("--audit: no dependency list found here (package-lock.json, go.mod, requirements.txt, poetry.lock, composer.lock, Cargo.lock, Gemfile.lock, pom.xml...).");
     }

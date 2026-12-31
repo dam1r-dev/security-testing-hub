@@ -17,6 +17,7 @@ import { hardeningFindings } from "./hardening";
 import { exposureFindings } from "./exposure";
 import { databaseNames, databaseSource } from "./stored";
 import { HTML_IN_STRING, XSS_RETURN_MESSAGE, sinksOf } from "./sinks";
+import { llmPromptSinks, pythonLlmFindings } from "./llm";
 
 /**
  * The Python rules (Flask, FastAPI, Django) in one analyzer: data flow from the request into SQL, shell, `eval`, deserialization, file
@@ -131,6 +132,7 @@ export class PythonAnalyzer implements Analyzer {
     // 2. The data flow, function by function.
     for (const fn of functions) {
       checkBudgetNow();
+      if (!isFixturePath(filePath)) for (const finding of pythonLlmFindings(fn, text, filePath)) add(finding);
       const origins = withDjangoConverters(originsOf(fn), fn, project.context);
       const originNames = new Set(origins.map((o) => o.name));
       const decorators = decoratorsOf(fn);
@@ -156,7 +158,7 @@ export class PythonAnalyzer implements Analyzer {
       const segmentNames = new Set(origins.filter((o) => o.segment).map((o) => o.name));
       trackTaint(fn, originNames, {
         onCall: (call, tainted, segment) => {
-          for (const spec of sinksOf(call, text)) {
+          for (const spec of [...sinksOf(call, text), ...llmPromptSinks(call)]) {
             if (spec.rule === "open-redirect" && redirectGuarded) continue;
             // a file name that is one URL segment has no "/" in it
             const seen = spec.rule === "path-traversal" ? withSlashes(tainted, segment) : tainted;

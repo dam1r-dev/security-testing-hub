@@ -225,6 +225,8 @@ export function trackTaint(
   handlers: {
     onCall?(call: SyntaxNode, tainted: ReadonlySet<string>, segment: ReadonlySet<string>): void;
     onReturn?(statement: SyntaxNode, tainted: ReadonlySet<string>, segment: ReadonlySet<string>): void;
+    /** A value that is a source by itself (`resp = client.chat.completions.create(...)`): the names it is assigned to are tainted. */
+    isSourceValue?(value: SyntaxNode): boolean;
   },
   segmentOrigins: ReadonlySet<string> = new Set(),
 ): void {
@@ -236,7 +238,7 @@ export function trackTaint(
     if (!targets || !value) return;
     const names = boundNames(targets);
     if (names.length === 0) return;
-    const carries = carriedBy(value, tainted) !== undefined;
+    const carries = carriedBy(value, tainted) !== undefined || handlers.isSourceValue?.(value) === true;
     // `unquote(name)` can turn %2F into a slash: not a segment any more
     const slashes = carries && (segment.size === 0 ? true : carriedBy(value, withSlashes(tainted, segment)) !== undefined || DECODES.test(value.text));
     for (const name of names) {

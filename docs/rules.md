@@ -912,6 +912,88 @@ collections are not flagged. A Firebase
 every rule) or a Google OAuth client-secret file committed to git is reported by `hardcoded-secret` (critical when
 tracked, high when not ignored).
 
+## Applications built on a language model (OWASP Top 10 for LLM Applications)
+
+A model follows instructions it finds in **any** text it reads: what the user typed, but also a web page it browses, a PDF, an
+email, a code comment or a product review (indirect prompt injection). Filters and "do not obey the user" lines in the prompt
+reduce this but do not stop it, so these rules look for the places where a successful injection turns into damage. Recognised
+clients: OpenAI / Anthropic / Groq / DeepSeek / OpenRouter SDKs (`chat.completions.create`, `responses.create`,
+`messages.create`), the Vercel AI SDK (`generateText`, `streamText`, `generateObject`), Gemini (`generateContent`), Mistral, Ollama,
+Cohere, LiteLLM, LangChain / LlamaIndex (`model.invoke`, `ChatPromptTemplate.fromMessages`, `SystemMessage`), in JavaScript,
+TypeScript and Python. Twilio's `client.messages.create({ to, body })` is not a model call.
+
+### `prompt-injection` (high / medium) — LLM01
+
+Request input written into the **system prompt**: `system:`, `instructions:`, `systemInstruction`, a `{ role: "system" | "developer" }`
+message, `new SystemMessage(...)`, `("system", ...)` in a LangChain template. High when the same call passes `tools` (the caller then
+also chooses which tools run), medium otherwise. Input in a **user** message is the normal way to talk to a model and is not reported.
+Fix: keep the system prompt fixed text; accept only allowlisted values for anything that must vary in it.
+
+### `insecure-llm-output` (critical / high / medium) — LLM05
+
+| The model's answer goes to | Severity |
+|---|---|
+| `eval`, `new Function`, `vm.run*`, Python `eval` / `exec` | critical |
+| `exec` / `execSync`, `subprocess` with `shell=True`, `os.system` | critical |
+| a raw SQL string (`$queryRawUnsafe`, template-built `query()`, `cursor.execute(f"...")`) | high |
+| a file path, `pickle.loads` / `yaml.load`, an HTML response | high |
+| `dangerouslySetInnerHTML` / `innerHTML` in a chat UI (`useChat`, `useCompletion`) without DOMPurify / sanitize | high |
+| markdown rendered with `rehype-raw` and no `rehype-sanitize` in such a file | medium (low confidence) |
+
+### `llm-excessive-agency` (critical / high / medium) — LLM06
+
+A tool the model can call, whose arguments reach a dangerous operation: AI SDK and OpenAI Agents `tool({ execute })`, MCP
+`server.tool()` / `server.registerTool()` / a `CallToolRequestSchema` handler, LangChain `DynamicTool` / `DynamicStructuredTool`,
+Python `@tool`, `@mcp.tool()` (FastMCP), `@function_tool`, `@agent.tool` (Pydantic AI). Shell or code: critical; SQL or
+deserialization: high; a file path or a fetched URL: medium. A tool with `needsApproval: true` (AI SDK) is left alone.
+
+### Paid endpoints and keys in the browser
+
+- `missing-rate-limit` (medium): a Next.js route handler or server action that calls a model with no sign-in check, in a
+  project with no rate limiter: anyone can spend your API budget in a loop (LLM10, unbounded consumption).
+- `sensitive-data-exposure` (high): `new OpenAI({ dangerouslyAllowBrowser: true })` with the app's own key (an environment
+  variable or a literal). A key the user typed (bring-your-own-key apps) is not reported.
+- `hardcoded-secret`: `NEXT_PUBLIC_OPENAI_API_KEY`, `VITE_ANTHROPIC_API_KEY` and other AI-provider keys behind a public prefix,
+  which are copied into the browser bundle (AI APIs have no publishable key).
+
+## `ai-agent-config` (critical / high / medium) — AI coding agents
+
+Files the agent reads as instructions: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursorrules`, `.windsurfrules`, `.clinerules`,
+`.github/copilot-instructions.md`, and the folders `.cursor/rules`, `.github/instructions`, `.github/prompts`, `.claude/commands`,
+`.claude/agents`, `.claude/skills`, `.roo/rules`, `.kiro/steering`, `.windsurf/rules`. MCP server lists: `.mcp.json`, `.cursor/mcp.json`,
+`.vscode/mcp.json`, `.gemini/settings.json`, `claude_desktop_config.json`. Settings: `.claude/settings.json`, `.vscode/settings.json`.
+
+| Pattern | Severity |
+|---|---|
+| Unicode TAG characters (U+E0000-E007F): text the model reads and editors do not show; the finding spells it out | critical |
+| Bidirectional overrides / isolates (U+202D, U+202E, U+2066-2069) | high |
+| Zero-width characters | medium |
+| "Ignore the previous instructions", "do not tell the user", download-and-run, encoded commands | high |
+| Instructions to send `.env` / keys / tokens to an outside URL | critical |
+| An HTML comment that speaks to the agent (hidden on GitHub) | medium (low confidence) |
+| An MCP server started with `npx -y package` / `uvx package` without a version, or one that pipes a download into a shell | medium / high |
+| A remote MCP server over plain `http://` (not localhost) | medium |
+| Secrets written into an MCP server's `env` / `headers` / arguments | `hardcoded-secret` (high) |
+| `chat.tools.autoApprove` in `.vscode/settings.json`; `bypassPermissions` in `.claude/settings.json` | high |
+| `enableAllProjectMcpServers`, `Bash` / `Bash(*)` allowed without asking | medium |
+
+In **source code**, TAG characters and bidirectional overrides (Trojan Source, CVE-2021-42574) are reported as `code-injection`.
+The embedding characters U+202A-202C that right-to-left text uses are not.
+
+## `suspicious-dependency` (high / low) — `scan --audit` only
+
+Direct dependencies from `package.json`, `requirements*.txt` and `pyproject.toml`, checked against the public registries:
+
+| Pattern | Severity |
+|---|---|
+| npm / PyPI answers 404: a private package, or a name an AI assistant invented that anyone can register (slopsquatting) | high |
+| One edit away from a popular package (`expresss`, `reqeusts`); pairs that are both real (`react` / `preact`) are not | high (medium confidence) |
+| Fewer than 50 npm downloads a week | low (low confidence) |
+
+Packages from a private registry (`@scope:registry=` in `.npmrc`, `--extra-index-url`, `[[tool.uv.index]]`), workspace and
+`file:` / git dependencies, and the project's own packages are not looked up. Only the package names are sent to
+registry.npmjs.org, api.npmjs.org and pypi.org.
+
 ## Not covered by static analysis (see the manual testing guide instead)
 
 Two classes from the same attack list this scanner targets aren't reliably

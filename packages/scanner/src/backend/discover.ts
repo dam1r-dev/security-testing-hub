@@ -8,6 +8,7 @@ import { SqlFile, analyzeSupabaseSql } from "./supabase-sql";
 import { SPRING_CONFIG_FILE, analyzeSpringConfig } from "./java-config";
 import { envFallbackFindings } from "../secrets/fallback";
 import { DOCKERFILE, LOCAL_DOCKERFILE, WORKFLOW_FILE, analyzeDockerfile, analyzeWorkflow } from "./ci";
+import { scanAgentConfigs } from "./agent-config";
 
 /**
  * Finds and checks the files that are not source code but decide who can read your data:
@@ -233,6 +234,12 @@ export function scanBackendConfigs(root: string, skipDirs: Set<string>, isIgnore
     if (text === undefined) continue;
     const findings = analyzeWorkflow(text, file);
     if (findings.length === 0) continue;
+    texts.set(file, text);
+    addFindings(file, findings);
+  }
+
+  // AI coding agents: instruction files, MCP server lists and agent settings (hidden folders the walk skips).
+  for (const [file, { text, findings }] of scanAgentConfigs(root, isIgnored)) {
     texts.set(file, text);
     addFindings(file, findings);
   }
