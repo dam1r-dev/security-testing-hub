@@ -627,6 +627,9 @@ tool, a hackathon app, a teaching site, JumaTime and this repository.
 - **Second pass: 0 findings.** None of these projects puts request input in a system prompt or runs model output; their MCP
   tools validate or only read. Recall is measured by the fixtures in `packages/scanner/tests/llm.test.ts` (every pattern in
   docs/rules.md, JS/TS and Python, with clean look-alikes next to each); a public corpus of chat apps is the next step.
+- **`suspicious-dependency` (live registries):** JumaTime, the MCP server and two corpus-10 projects. One false positive:
+  `echarts` is one letter from `recharts`, and both are real. A look-alike is now reported only when the package has fewer than
+  5 000 weekly downloads (a squat has no download history). Second run: 0.
 
 ## What the scanner still misses (false negatives)
 

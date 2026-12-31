@@ -39,10 +39,16 @@ describe("suspicious dependencies", () => {
       "package.json": JSON.stringify({ dependencies: { react: "19.0.0", "react-auth-helper-pro": "1.0.0", expresss: "4.0.0", "tiny-lib": "1.0.0" } }, null, 2),
     });
     const lookup = (deps: Array<{ ecosystem: "npm" | "PyPI"; name: string }>) =>
-      deps.map((d) => ({ ...d, exists: d.name !== "react-auth-helper-pro", weeklyDownloads: d.name === "tiny-lib" ? 3 : 1_000_000 }));
+      deps.map((d) => ({ ...d, exists: d.name !== "react-auth-helper-pro", weeklyDownloads: d.name === "tiny-lib" ? 3 : d.name === "expresss" ? 900 : 1_000_000 }));
     const { results } = suspiciousDependencyResults(dir, lookup);
     const found = results.flatMap((r) => r.findings.map((f) => `${f.severity}:${f.sourceSnippet}`)).sort();
     expect(found).toEqual(["high:expresss", "high:react-auth-helper-pro", "low:tiny-lib"]);
+  });
+
+  it("does not call an established package a look-alike (thousands of weekly downloads)", () => {
+    const dir = project({ "package.json": JSON.stringify({ dependencies: { "react-dnd": "16.0.0", expresss: "1.0.0" } }) });
+    const lookup = (deps: Array<{ ecosystem: "npm" | "PyPI"; name: string }>) => deps.map((d) => ({ ...d, exists: true, weeklyDownloads: d.name === "expresss" ? 12 : 2_000_000 }));
+    expect(suspiciousDependencyResults(dir, lookup).results.flatMap((r) => r.findings.map((f) => f.sourceSnippet))).toEqual(["expresss", "expresss"]);
   });
 
   it("warns instead of failing when the registries cannot be reached", () => {

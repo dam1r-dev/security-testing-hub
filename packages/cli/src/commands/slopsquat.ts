@@ -42,7 +42,7 @@ const POPULAR_NPM = [
   "react-router-dom", "redux", "zustand", "jotai", "swr", "react-query", "framer-motion", "three", "d3", "chart.js", "rxjs", "immer", "colors", "color",
   "glob", "rimraf", "mkdirp", "fs-extra", "semver", "minimist", "qs", "request", "node-fetch", "cross-env", "concurrently", "nodemon", "ts-node", "tsx",
   "electron", "firebase", "supabase", "jquery", "bootstrap", "react-hook-form", "formik", "styled-components", "emotion", "dompurify", "sanitize-html",
-  "validator", "xlsx", "pdfkit", "winston", "pino", "bull", "bullmq", "node-cron", "luxon", "big.js", "decimal.js", "crypto-js", "lucide-react", "recharts",
+  "validator", "xlsx", "pdfkit", "winston", "pino", "bull", "bullmq", "node-cron", "luxon", "big.js", "decimal.js", "crypto-js", "lucide-react", "recharts", "echarts",
   "mathjs", "handlebars", "ejs", "pug", "nunjucks", "openapi", "swagger-ui-express", "class-validator", "class-transformer", "inversify", "tslib", "core-js",
 ];
 const POPULAR_PYPI = [
@@ -233,9 +233,20 @@ export function suspiciousDependencyResults(root: string, lookup: RegistryLookup
     findings.set(dep.file, [...(findings.get(dep.file) ?? []), finding]);
   };
 
+  const unique = [...new Map(deps.map((d) => [`${d.ecosystem}:${d.name.toLowerCase()}`, { ecosystem: d.ecosystem, name: d.name }])).values()];
+  let infos: RegistryInfo[] = [];
+  try {
+    infos = lookup(unique.slice(0, MAX_LOOKUPS));
+  } catch (err) {
+    warnings.push(`--audit: could not ask the npm / PyPI registries whether the dependencies exist (${err instanceof Error ? err.message.split("\n")[0] : String(err)}).`);
+  }
+  if (unique.length > MAX_LOOKUPS) warnings.push(`--audit: ${unique.length} direct dependencies; the first ${MAX_LOOKUPS} were checked against the registries.`);
+  const byName = new Map(infos.map((i) => [`${i.ecosystem}:${i.name.toLowerCase()}`, i]));
+  // a squat has no download history: echarts / recharts are one letter apart and both real
+  const established = (dep: DirectDependency): boolean => (byName.get(`${dep.ecosystem}:${dep.name.toLowerCase()}`)?.weeklyDownloads ?? 0) >= 5000;
   for (const dep of deps) {
     const popular = lookalikeOf(dep.name, dep.ecosystem);
-    if (popular) {
+    if (popular && !established(dep)) {
       add(
         dep,
         make(
@@ -249,15 +260,7 @@ export function suspiciousDependencyResults(root: string, lookup: RegistryLookup
     }
   }
 
-  const unique = [...new Map(deps.map((d) => [`${d.ecosystem}:${d.name.toLowerCase()}`, { ecosystem: d.ecosystem, name: d.name }])).values()];
-  let infos: RegistryInfo[] = [];
-  try {
-    infos = lookup(unique.slice(0, MAX_LOOKUPS));
-  } catch (err) {
-    warnings.push(`--audit: could not ask the npm / PyPI registries whether the dependencies exist (${err instanceof Error ? err.message.split("\n")[0] : String(err)}).`);
-  }
-  if (unique.length > MAX_LOOKUPS) warnings.push(`--audit: ${unique.length} direct dependencies; the first ${MAX_LOOKUPS} were checked against the registries.`);
-  const byName = new Map(infos.map((i) => [`${i.ecosystem}:${i.name.toLowerCase()}`, i]));
+
   for (const dep of deps) {
     const info = byName.get(`${dep.ecosystem}:${dep.name.toLowerCase()}`);
     if (!info) continue;
