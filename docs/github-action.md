@@ -64,7 +64,7 @@ On a push (or any non-PR event) the full report is produced.
 | `comment` | `true` | Post / update the pull request comment. Needs `pull-requests: write`. |
 | `sarif` | `false` | Upload to code scanning. Needs `security-events: write`; private repositories need GitHub Code Security. |
 | `ignore` | | Extra path patterns to skip, one per line (same syntax as `.security-hub-ignore`). |
-| `baseline` | `true` | Hide the findings recorded in `.security-hub-baseline.json` (made by `security-hub baseline`), so only new ones are reported and can fail the check. |
+| `baseline` | `true` | Hide the findings recorded in `.security-hub-baseline.json` (made by `security-hub baseline`), so only new ones are reported and can fail the check. On a pull request the base branch's copy of the file is used, so entries the pull request adds hide nothing (commit the baseline to the base branch first). |
 | `mascot` | `true` | Show Armo, the project mascot, in the comment and the job summary (the picture is loaded from the project website). `false` leaves it out. |
 | `include-tests` | `false` | Also scan test folders and `*.test.*` / `*.spec.*` files. |
 | `version` | `latest` | `security-hub-scanner` version: `latest`, an exact one like `0.5.0` (**recommended**: `latest` runs whatever was published last, so a bad release would reach your pipeline at once; pin a version and let Dependabot bump it), or `local` (use the checked-out, already built `packages/scanner` — this repository's own workflow does that). |
@@ -78,6 +78,12 @@ Put `// security-hub-ignore` on the flagged line or the line above (optionally w
 `// security-hub-ignore sql-injection -- reviewed, input is signed`), or list paths in a
 `.security-hub-ignore` file. The comment always says how many findings were hidden this way.
 See the [README](../README.md#silencing-a-finding-that-is-wrong-or-accepted).
+
+A pull request could use the same tools to hide its own problem, so the action shows what it changes:
+every `security-hub-ignore` comment on an added line gets a warning annotation in the diff, and the comment
+lists those lines and any edit to `.security-hub-baseline.json`, `.security-hub-ignore` or
+`.security-hub.json` under **Suppressions changed in this pull request**. A reviewer then sees the
+suppression next to the code it covers.
 
 ## Pull requests from forks
 

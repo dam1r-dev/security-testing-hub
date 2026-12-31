@@ -44,7 +44,7 @@ export function run(argv: string[]): void {
     .option("--ignore <pattern>", "skip files/folders matching this pattern (repeatable; also reads .security-hub-ignore)", collect, [])
     .option("--changed-since <ref>", "report only findings in files changed since this git ref, e.g. origin/main (the whole project is still scanned)")
     .option("--include-tests", "also scan test folders and *.test.* / *.spec.* files (skipped by default)")
-    .option("--audit", "also check your dependencies for known vulnerabilities (runs `npm audit`; sends dependency names and versions to the npm registry)")
+    .option("--audit", "also check your dependencies for known vulnerabilities (npm projects: runs `npm audit`; Go, Python, PHP, Rust, Ruby, Java: asks OSV.dev; sends dependency names and versions, nothing else)")
     .option("--config <file>", "read settings from this file instead of .security-hub.json in the project")
     .option("--no-config", "ignore .security-hub.json")
     .option("--baseline <file>", "hide the findings listed in this baseline file (default: .security-hub-baseline.json in the project, when there is one)")

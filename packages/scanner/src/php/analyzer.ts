@@ -8,6 +8,7 @@ import { hardeningFindings } from "./hardening";
 import { exposureFindings } from "./exposure";
 import { databaseNames, databaseSource } from "./stored";
 import { findKnownSecrets, isPlaceholder, isSensitiveName, isSigningSecretName, looksLikeSecret, normalizeName, redact } from "../secrets/detect";
+import { envFallbackFindings } from "../secrets/fallback";
 import { Finding } from "../types";
 import { argumentsOf, calleeName, carriedBy, trackTaint } from "./engine";
 import { PhpProject, argumentFor, parameterNames } from "./project";
@@ -401,6 +402,7 @@ export class PhpAnalyzer implements Analyzer {
         sinkSnippet: (lines[literal.startPosition.row] ?? "").split(value).join("<redacted>").trim().slice(0, 160),
       });
     }
+    if (!fixtureLike) for (const finding of envFallbackFindings(text, filePath, "php", findings)) add(finding);
     return findings;
   }
 }

@@ -36,6 +36,7 @@ export const RULE_IDS: readonly VulnerabilityType[] = [
   "exposed-files",
   "vulnerable-dependency",
   "mass-assignment",
+  "sensitive-data-exposure",
   "prototype-pollution",
   "webhook-signature",
   "insecure-token-storage",
@@ -46,6 +47,8 @@ export const RULE_IDS: readonly VulnerabilityType[] = [
   "regex-injection",
   "debug-endpoint",
   "missing-security-headers",
+  "insecure-ci-workflow",
+  "insecure-container",
 ];
 
 // `// security-hub-ignore`, `/* security-hub-ignore */`, `// security-hub-ignore sql-injection, xss -- reason`

@@ -294,7 +294,7 @@ a `.git` folder is always reported. Confidence is high when `package.json` shows
 
 ## `vulnerable-dependency` (critical / high / medium / low) — optional, `scan --audit`
 
-Known vulnerabilities in the packages your project depends on, from npm's advisory database. This is **the only feature
+Known vulnerabilities in the packages your project depends on, from npm's advisory database and OSV.dev. This is **the only feature
 that uses the network**: `npm audit` sends the names and versions of your dependencies to the npm registry, so it runs
 **only** when you pass `--audit`, never installs anything, and needs a `package-lock.json` (create one without installing:
 `npm install --package-lock-only`). Without the flag the scan stays fully offline.
@@ -305,6 +305,28 @@ your dependencies pull in (transitive) are summed up in one finding with the wor
 them would bury the ones you can act on. npm's `moderate` is reported as `medium`. If npm cannot run (offline, no lock
 file) you get a warning, never a clean bill of health. Not covered: advisories npm does not know, vulnerable code that
 is vendored into your repository, and packages installed outside `package.json`.
+
+**Other languages, from OSV.dev.** The same flag checks Go, Python, PHP, Rust, Ruby and Java dependencies against
+[OSV.dev](https://osv.dev) (the open database behind GitHub's advisories); again only names, versions and ecosystems are sent.
+
+| Ecosystem | Read from |
+|---|---|
+| Go | `go.mod` (`require`, indirect ones included) and the Go version from `toolchain go1.x.y` or `go 1.x.y` for standard-library advisories (`go 1.24` without a patch number is a language level, not a toolchain, and is not checked) |
+| Python | `requirements*.txt` lines pinned with `==` (not `*dev*` / `*test*` files), `poetry.lock`, `uv.lock`, `Pipfile.lock` (default section) |
+| PHP | `composer.lock` (`packages`, not `packages-dev`) |
+| Rust / Ruby | `Cargo.lock` / `Gemfile.lock` |
+| Java | `gradle.lockfile`; `pom.xml` (the parent, where Spring Boot's starter parent is checked as `spring-boot`, and dependencies with a version, `${properties}` resolved, test scope skipped); a **Spring Boot jar or war already built** in `target/` or `build/libs/`: every library inside it, from its `pom.properties` or, for libraries built without Maven (Spring Framework, Tomcat, Netty...), its file name |
+
+The scanned folder and the folders up to three levels below it are read (a `backend/` next to a `frontend/`; never `node_modules`, `vendor`,
+`target`, `build`, `.venv`), and `npm audit` runs in each folder that has a `package.json`. Requirements without `==` and a `pyproject.toml`
+without a lock file are named in a warning: what gets installed there is not known, so it is not checked.
+
+Maven has no lock file, and most versions in a Spring Boot project come from the parent: Tomcat, Jackson or Spring
+Security are not in `pom.xml` at all. The built jar holds exactly what ships, so build it (`mvn package`) before
+`--audit`; without one the scan says how many dependencies it could not see, and warns when the jar is older than
+`pom.xml`. One finding per vulnerable package (the same advisory under several ids, `GHSA-...` / `CVE-...` / `GO-...`,
+counts once), with the worst severity, the counts of critical and high advisories, up to three summaries, a link and the
+lowest version that fixes all of them; advisories without a severity count as medium.
 
 ## Other frameworks: SvelteKit, Remix, Nuxt, tRPC, Hono
 
@@ -338,6 +360,28 @@ decides) are left alone. Role gates (`role === "admin"`) are not an ownership qu
 
 **Prisma:** `prisma.$queryRawUnsafe(...)` and `$executeRawUnsafe(...)` are SQL sinks. `$queryRaw` / `$executeRaw` as a tagged template
 (`$queryRaw\`... ${id}\``) bind their values and are not reported; called with a string built by hand they are.
+
+## `sensitive-data-exposure` (high) — pattern match, Java
+
+A Spring controller sends a database entity (`@Entity` / `@Document`) as it is, and the entity has a field such as `passwordHash`, `password`,
+`salt`, `iin`, `ssn`, `cardNumber`, `apiKey` or `resetToken`: the return type (`User`, `List<User>`, `ResponseEntity<User>`) or
+`ResponseEntity.ok(user)` / `Map.of("user", user)`.
+
+- Not reported: a DTO, a field marked `@JsonIgnore` / `@JsonProperty(access = WRITE_ONLY)` or listed in `@JsonIgnoreProperties`.
+
+## Java: access control in Spring controllers
+
+Heuristics, reported with medium confidence. A check made in a filter, an interceptor or an aspect is not seen.
+
+| Rule | Reported when |
+|---|---|
+| `idor` | a `@PathVariable` id goes to a repository or service call and nothing in the method, its annotations or the called helper looks at who is asking (Spring Security projects; admin and `/public` routes are left to other rules) |
+| `broken-access-control` | an `/admin` route has no `@PreAuthorize` / `@Secured`, no role check in the method, and the security configuration has no `hasRole` rule for it |
+| `mass-assignment` | `objectMapper.readerForUpdating(entity)`, `BeanUtils.copyProperties(body, entity)` or saving an `@RequestBody` entity |
+| `missing-rate-limit` | a POST sign-in route checks a password and no limiter or failed-attempt counter appears in the project |
+| `missing-security-headers` | `headers(h -> h.disable())` |
+| `debug-endpoint` | the H2 console under `permitAll()`, or `spring.h2.console.settings.web-allow-others=true` |
+| `debug-mode` | `server.error.include-stacktrace=always` in `application.properties` / `.yml` (development profiles are skipped) |
 
 ## `mass-assignment` (medium) — pattern match
 
@@ -428,6 +472,37 @@ A route or a call that hands the inside of the server to whoever asks: the devel
 - **A debugging route with no login check** (medium, low confidence): `/debug`, `/_debug`, `/heapdump`, `/phpinfo`, `/actuator/env`, `/server-status` in Express and Flask/FastAPI, when the route and its handler mention
   no login, role or token and are not registered inside an `if (NODE_ENV !== "production")` / `if app.debug:`.
 - **GraphQL introspection / GraphiQL / Playground** (low, low confidence): `new ApolloServer({ introspection: true })`, `graphqlHTTP({ graphiql: true })` with no `NODE_ENV` condition.
+
+## `insecure-ci-workflow` (critical / high / medium / low) — GitHub Actions workflows
+
+The workflows in `.github/workflows/` of the scanned folder are read line by line. What is reported:
+
+| Pattern | Severity |
+|---|---|
+| **Script injection**: `${{ github.event.pull_request.title }}`, `...body`, `github.head_ref`, issue / comment / review / discussion text, commit messages, `workflow_run` branch names inside `run:` or an `actions/github-script` `script:`. Whoever opens the issue or pull request chooses that text, and it is pasted into the script before it runs | critical on `pull_request_target`, `workflow_run`, `issue_comment`, `issues`, `discussion` (they run with your secrets and a write token); high otherwise |
+| **Pwn request**: `pull_request_target` or `workflow_run` plus `actions/checkout` with `ref:` set to the pull request's head: the stranger's code then runs with your secrets (`npm install` alone runs its scripts) | critical (confidence medium: a job guarded by a label check is still reported) |
+| `permissions: write-all` | medium |
+| A third-party action on a branch (`@main`, `@master`) / on a tag; `actions/*` and `github/*`, local actions and full commit SHAs are fine | medium / low |
+| `curl ... \| sh` (or `wget`, `bash`) in `run:` | medium |
+| `continue-on-error: true` on a security check (Semgrep, Trivy, CodeQL, ZAP, Snyk, gitleaks, `npm audit`, security-hub...) | low |
+
+Not reported: expressions in `if:`, `env:` and `with:` (passing text through `env:` is the fix), `inputs.*` (only people with write
+access can set them), `github.sha` and other values nobody outside chooses. Not checked: reusable workflows called from other
+repositories, and composite actions in `.github/actions/`.
+
+## `insecure-container` (medium / low) — Dockerfiles
+
+`Dockerfile`, `Containerfile`, `Dockerfile.prod`, `api.Dockerfile`...; development variants (`Dockerfile.dev`, `.test`, `.ci`,
+`.devcontainer`) are skipped.
+
+| Pattern | Severity |
+|---|---|
+| The final stage runs as root: no `USER` instruction (unless the base image is a `nonroot` / distroless / Chainguard one), or `USER root` / `USER 0` last | medium |
+| A base image with no tag or `:latest` (`@sha256:` digests, `scratch`, earlier build stages and `${ARG}` images are fine) | low |
+| `RUN curl ... \| sh` | low |
+
+A secret written into `ENV` or `ARG` (`ENV JWT_SECRET=...`) is reported as `hardcoded-secret` (high): every layer can be read by
+whoever pulls the image (`docker history`). Values taken from a build argument (`ENV JWT_SECRET=${JWT_SECRET}`) are not reported.
 
 ## `missing-security-headers` (low) — project-wide
 
@@ -735,12 +810,13 @@ Two independent checks:
 ## `hardcoded-secret` (high / critical) — pattern match, no sink
 
 Secrets typed into the source (or a committed `.env`) are the most common way a small project gets
-breached: they sit in every clone and every old commit. Four kinds of evidence, strongest first:
+breached: they sit in every clone and every old commit. Five kinds of evidence, strongest first:
 
 | Evidence | Examples | Confidence |
 |---|---|---|
 | **Provider token formats** (found anywhere, comments included) | AWS access key IDs, GitHub tokens, Stripe live/test keys, OpenAI/Anthropic keys, Slack tokens and webhooks, SendGrid, npm and Telegram tokens, PEM private keys, database URLs with a password, **Supabase `service_role` keys** (decoded from the JWT: the public `anon` key is not flagged) | high |
 | **Guessable signing secrets** | `jwt.sign(x, "secret")`, `jwt.verify(t, "...")`, `session({ secret: "keyboard cat" })`, `const JWT_SECRET = "your-secret-key"` (flagged even when it looks like a placeholder: a forgotten placeholder is the usual way this ships) | high |
+| **Fallbacks for a missing variable** | `process.env.JWT_SECRET \|\| "dev-secret"`, `os.environ.get("DJANGO_SECRET_KEY", "django-insecure-...")`, Laravel `env('APP_KEY', '...')`, Go `getEnv("JWT_SECRET", "...")`, Java `@Value("${app.jwt.secret:change-me}")` / `getenv().getOrDefault(...)`, `app.jwt.secret=${JWT_SECRET:...}` in `application.properties` / `.yml`, `JWT_SECRET: ${JWT_SECRET:-demo}` in `docker-compose.yml`. A deployment that forgets the variable runs with the value from the repository and nothing warns. Placeholders are reported here on purpose. Signing secrets (`*_SECRET`, `SECRET_KEY`, `APP_KEY`) are high; other credentials (`DB_PASSWORD`) medium; in compose files only signing secrets, and not in `docker-compose.dev.yml` / `.override.yml` / `.test.yml` | high (compose, other credentials: medium) |
 | **Credentials by name** | a string that looks random (length, mixed character classes, entropy) assigned to `password`, `apiKey`, `accessToken`, `clientSecret`, ... | medium |
 | **Browser-exposed secrets** | `process.env.NEXT_PUBLIC_..._SERVICE_ROLE_KEY` / `..._SECRET` / `..._PASSWORD` / `..._DATABASE_URL` (also `VITE_`, `REACT_APP_`, `EXPO_PUBLIC_`, ...): the build copies these into the JavaScript every visitor downloads | high |
 
@@ -755,7 +831,7 @@ public pull request would otherwise publish the leak. Every message tells you to
 leaked and rotate it — deleting the line does not remove it from the git history.
 
 What it deliberately does not flag: placeholders (`your-api-key`, `changeme`, `${VAR}`, documentation
-examples like `AKIAIOSFODNN7EXAMPLE`), local development databases (`localhost`), URLs and paths, lowercase
+examples like `AKIAIOSFODNN7EXAMPLE`; a placeholder used as the fallback of a secret variable is the exception above), local development databases (`localhost`), URLs and paths, lowercase
 identifier-style values (`same-origin`), public-by-design keys (Supabase `anon`, Stripe publishable,
 `NEXT_PUBLIC_*_PUBLISHABLE_KEY`), Google/Firebase `AIza` web keys (the Firebase config object is recognised by its
 sibling `authDomain` / `projectId` + `appId` fields), a PEM header such as `-----BEGIN PRIVATE KEY-----` with no key

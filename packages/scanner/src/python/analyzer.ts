@@ -3,6 +3,7 @@ import { ParsedFile, SupportedLanguage } from "../parsers/ast-parser";
 import { SyntaxNode, findNodes, snippet, toLocation } from "../parsers/utils";
 import { isFixturePath } from "../analyzers/hardcoded-secret";
 import { findKnownSecrets, isDemoLogin, isPlaceholder, isSensitiveName, isSigningSecretName, looksLikeSecret, normalizeName, redact } from "../secrets/detect";
+import { envFallbackFindings } from "../secrets/fallback";
 import { Finding } from "../types";
 import { Analyzer } from "../analyzers/base-analyzer";
 import { ProjectContext } from "../taint/project";
@@ -362,6 +363,7 @@ export class PythonAnalyzer implements Analyzer {
         sinkSnippet: (lines[literal.startPosition.row] ?? "").split(value).join("<redacted>").trim().slice(0, 160),
       });
     }
+    if (!fixtureLike) for (const finding of envFallbackFindings(text, filePath, "python", findings)) add(finding);
     return findings;
   }
 }

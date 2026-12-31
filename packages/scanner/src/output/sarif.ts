@@ -130,6 +130,11 @@ const RULE_DESCRIPTIONS: Record<VulnerabilityType, { name: string; description: 
     description: "The whole request body is written to the database, so the caller can set fields such as role, isAdmin or price.",
     helpUri: "https://cwe.mitre.org/data/definitions/915.html",
   },
+  "sensitive-data-exposure": {
+    name: "Sensitive data in the response",
+    description: "A database entity with a password hash or personal number is sent to the client as it is.",
+    helpUri: "https://cwe.mitre.org/data/definitions/201.html",
+  },
   "prototype-pollution": {
     name: "Prototype pollution",
     description: "Request data is deep-merged or used as a key of a nested assignment, so a body with __proto__ changes every object.",
@@ -174,6 +179,16 @@ const RULE_DESCRIPTIONS: Record<VulnerabilityType, { name: string; description: 
     name: "Security headers not set",
     description: "The web app never sets Content-Security-Policy, X-Content-Type-Options, X-Frame-Options or Strict-Transport-Security, so the browser has no second line of defence.",
     helpUri: "https://cwe.mitre.org/data/definitions/693.html",
+  },
+  "insecure-ci-workflow": {
+    name: "Unsafe GitHub Actions workflow",
+    description: "A workflow runs text from a pull request or issue as a shell command, runs untrusted pull request code with secrets, or pulls code it does not pin.",
+    helpUri: "https://cwe.mitre.org/data/definitions/78.html",
+  },
+  "insecure-container": {
+    name: "Unsafe container image",
+    description: "The Dockerfile runs the app as root, builds on an unpinned base image, or pipes a downloaded script into a shell.",
+    helpUri: "https://cwe.mitre.org/data/definitions/250.html",
   },
   "debug-mode": {
     name: "Debug mode enabled",

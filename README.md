@@ -31,7 +31,7 @@ response bodies, `exec()` with interpolated input) because that's what's
 common in training data. This tool is a fast, local pre-commit/CI check
 tuned for exactly the patterns that show up in "vibe-coded" web apps.
 
-## What it detects (36 rules)
+## What it detects (39 rules)
 
 | Vulnerability | CWE | Analyzer |
 |---|---|---|
@@ -43,6 +43,9 @@ tuned for exactly the patterns that show up in "vibe-coded" web apps.
 | CSRF | [CWE-352](https://cwe.mitre.org/data/definitions/352.html) | route heuristic (no token check found) |
 | IDOR | [CWE-639](https://cwe.mitre.org/data/definitions/639.html) | route heuristic (id-like param, no ownership check) |
 | Broken Access Control | [OWASP A01:2021](https://owasp.org/Top10/A01_2021-Broken_Access_Control/) | route heuristic (admin-looking path, no auth check) |
+| Sensitive data in the response (Java) | [CWE-201](https://cwe.mitre.org/data/definitions/201.html) | a Spring controller returns an entity with a password hash or personal number |
+| Unsafe GitHub Actions workflow | [CWE-78](https://cwe.mitre.org/data/definitions/78.html) | `${{ github.event.pull_request.title }}` inside `run:`, `pull_request_target` that checks out the pull request's code, `write-all`, third-party actions on a tag, `curl \| sh` |
+| Unsafe container image | [CWE-250](https://cwe.mitre.org/data/definitions/250.html) | a Dockerfile that runs the app as root, builds on `:latest`, or pipes a download into a shell (secrets in `ENV` / `ARG` are `hardcoded-secret`) |
 | Insecure Role Assignment | [CWE-639](https://cwe.mitre.org/data/definitions/639.html) | pattern match (role/admin field read from client input) |
 | Insecure File Upload | [CWE-434](https://cwe.mitre.org/data/definitions/434.html) | pattern match (upload filter trusts Content-Type only) |
 | Username Enumeration | [CWE-203](https://cwe.mitre.org/data/definitions/203.html) | pattern match (distinct login error messages) |
@@ -64,7 +67,7 @@ tuned for exactly the patterns that show up in "vibe-coded" web apps.
 | Debug endpoint exposed | [CWE-215](https://cwe.mitre.org/data/definitions/215.html) | `res.json(process.env)`, `jsonify(dict(os.environ))`, `phpinfo()`, `print_r($_ENV)`, an unguarded `/debug` route, GraphQL introspection left on |
 | Security headers not set | [CWE-693](https://cwe.mitre.org/data/definitions/693.html) | a web app that serves pages and sets no CSP / X-Content-Type-Options / X-Frame-Options / HSTS anywhere in the project (low confidence) |
 | Secrets in public folders | [CWE-538](https://cwe.mitre.org/data/definitions/538.html) | `.env`, keys, database dumps and `.git` inside `public/` or an `express.static` folder; `express.static(__dirname)` at the project root |
-| Vulnerable dependencies (optional, `--audit`) | [CWE-1395](https://cwe.mitre.org/data/definitions/1395.html) | known advisories for the packages in your lock file, from `npm audit` (the one feature that uses the network) |
+| Vulnerable dependencies (optional, `--audit`) | [CWE-1395](https://cwe.mitre.org/data/definitions/1395.html) | known advisories for the packages in your lock file: `npm audit` for npm, OSV.dev for Go, Python, PHP, Rust, Ruby and Java (the one feature that uses the network) |
 | Mass assignment | [CWE-915](https://cwe.mitre.org/data/definitions/915.html) | the whole request body written to the database (`User.create(req.body)`, `data: body`, `new User(req.body)`) |
 | Prototype pollution | [CWE-1321](https://cwe.mitre.org/data/definitions/1321.html) | request data deep-merged (`_.merge`, `deepmerge`, `$.extend(true, ...)`) or used as the keys of `a[k1][k2] = v` |
 | Webhook without signature check | [CWE-345](https://cwe.mitre.org/data/definitions/345.html) | Stripe / Lemon Squeezy / Paddle handlers that act on payment events without verifying the signature |
@@ -73,7 +76,7 @@ tuned for exactly the patterns that show up in "vibe-coded" web apps.
 | Hard-coded secrets | [CWE-798](https://cwe.mitre.org/data/definitions/798.html) | provider token formats (AWS, GitHub, Stripe, OpenAI/Anthropic, Slack, Supabase `service_role`, private keys, DB URLs), guessable `jwt.sign` / `session` secrets, credentials by name, secrets behind `NEXT_PUBLIC_`-style prefixes, committed `.env` files |
 
 **Languages: JavaScript / TypeScript, Python, PHP, Go and Java.** Java (Spring MVC / WebFlux, Servlets, JAX-RS, Micronaut, Spark, Javalin and Spring Security; new in 0.11.0) is covered by SQL, command, path,
-SSRF, redirect, XSS, deserialization and expression injection, plus CSRF / open routes in Spring Security, CORS, weak crypto, certificate checks, cookies, JWT, XXE and secrets (see docs/rules.md). Go (net/http, gin, echo, fiber, chi, gorilla/mux, httprouter; new in 0.10.0) is covered by SQL, command, path,
+SSRF, redirect, XSS, deserialization and expression injection, plus access control in Spring controllers (IDOR, admin routes, entities in responses, mass assignment, sign-in without a rate limit), CSRF / open routes in Spring Security, CORS, weak crypto, certificate checks, cookies, JWT, XXE and secrets (see docs/rules.md). Go (net/http, gin, echo, fiber, chi, gorilla/mux, httprouter; new in 0.10.0) is covered by SQL, command, path,
 SSRF, redirect, XSS and template injection, plus weak crypto, TLS verification, cookies, JWT, CORS, pprof and secrets (see docs/rules.md). Python (Flask, FastAPI, Django) and PHP (plain scripts, Laravel) get the same kind of
 data-flow check: SQL injection, command injection, `eval` / template / file-inclusion injection, unsafe deserialization, path traversal,
 SSRF, open redirect, reflected XSS, plus mass assignment (Laravel), `@csrf_exempt`, a JWT decoded without verification, debug mode and
@@ -217,7 +220,7 @@ npm run scan -- scan ./my-express-app --format html
 npm run scan -- scan ./my-express-app --fail-on high
 npm run scan -- scan ./my-express-app --changed-since origin/main   # report only files changed vs. a branch
 npm run scan -- scan ./my-express-app --format markdown             # PR-comment style report (also: github = annotations)
-npm run scan -- scan ./my-express-app --audit                       # also known-vulnerable dependencies (runs `npm audit`: the one network call)
+npm run scan -- scan ./my-express-app --audit                       # also known-vulnerable dependencies (npm audit / OSV.dev: the one network call)
 ```
 
 Every format includes a **0-100 score** (also shown as a colored line at the

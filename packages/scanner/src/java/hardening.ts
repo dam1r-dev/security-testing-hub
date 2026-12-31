@@ -1,6 +1,7 @@
 import { SyntaxNode, findNodes, snippet, toLocation } from "../parsers/utils";
 import { isFixturePath } from "../analyzers/hardcoded-secret";
 import { findKnownSecrets, isDemoLogin, isPlaceholder, isSensitiveName, isSigningSecretName, looksLikeSecret, normalizeName, redact } from "../secrets/detect";
+import { envFallbackFindings } from "../secrets/fallback";
 import { Finding, Severity, VulnerabilityType } from "../types";
 import { argumentsOf, callInfo } from "./engine";
 import { isStringLiteral, literalValue } from "./sinks";
@@ -11,7 +12,22 @@ import { isStringLiteral, literalValue } from "./sinks";
  * parsers that resolve external entities, and secrets written in the code.
  */
 
-const SECURITY_NAME = /token|secret|otp|nonce|reset|verif|session|csrf|xsrf|passcode|password|passwd|api[_-]?key|invite|salt|signature|auth[_-]?code/i;
+// The app authenticates with a bearer token: Spring's resource server, or its own JWT filter in front of the login filter.
+const BEARER_AUTH = /\boauth2ResourceServer\b|\bBearerToken(?:Resolver|AuthenticationFilter)\b|addFilterBefore\(\s*\w*(?:[Jj]wt|[Tt]oken)\w*|["']Bearer /;
+// ...unless that token travels in a cookie, which the browser does attach to cross-site requests
+const TOKEN_IN_COOKIE = /\bCookieBearerTokenResolver\b|\.getCookies\(|@CookieValue\b|WebUtils\.getCookie\b/;
+// formLogin / httpBasic / rememberMe / oauth2Login that are configured rather than switched off log users in with a cookie
+// (httpBasic: the browser re-sends the credentials by itself)
+const LOGIN_CONFIG = /\b(?:formLogin|httpBasic|rememberMe|oauth2Login)\s*\(((?:[^()]|\([^()]*\))*)\)(\s*\.disable\(\))?/g;
+
+function cookieLoginEnabled(text: string): boolean {
+  for (const m of text.matchAll(LOGIN_CONFIG)) {
+    if (!/disable/.test(m[1] ?? "") && !m[2]) return true;
+  }
+  return false;
+}
+
+const SECURITY_NAME =/token|secret|otp|nonce|reset|verif|session|csrf|xsrf|passcode|password|passwd|api[_-]?key|invite|salt|signature|auth[_-]?code/i;
 const NOT_SECURITY = /color|colour|delay|jitter|backoff|animation|retry|shuffle|sample|position|offset|index|angle|speed|size|pick|greeting|message|emoji|avatar|placeholder|demo|mock|fake|test/i;
 const PASSWORD_NAME = /pass(?:word|wd|phrase)?\b|pwd|credential/i;
 const AUTH_COOKIE = /token|session|sid\b|auth|jwt|access|refresh|login|remember/i;
@@ -53,6 +69,9 @@ export function hardeningFindings(root: SyntaxNode, text: string, filePath: stri
   };
   const webFile = WEB_FILE.test(text);
   const stateless = /SessionCreationPolicy\.STATELESS|STATELESS/.test(text);
+  // A stateless API that reads a bearer token from the Authorization header gives another site nothing to ride on:
+  // the browser never attaches that header by itself, so switching CSRF off there is the documented setup.
+  const bearerOnly = stateless && BEARER_AUTH.test(text) && !TOKEN_IN_COOKIE.test(text) && !cookieLoginEnabled(text);
 
   for (const call of findNodes(root, (n) => n.type === "method_invocation" || n.type === "object_creation_expression")) {
     const info = callInfo(call);
@@ -124,15 +143,23 @@ export function hardeningFindings(root: SyntaxNode, text: string, filePath: stri
       if (AUTH_COOKIE.test(cookieName) && !httpOnly) make("insecure-cookie", "medium", call, `The cookie "${cookieName}" is built without .httpOnly(true), so scripts on the page can read it. Add .httpOnly(true).secure(true).sameSite("Lax").`);
     }
     // Spring Security: csrf().disable()
-    if (!isNew && name === "disable" && /(?:^|\.)csrf\(\)$/.test(receiver) && !developmentFile) {
+    if (!isNew && name === "disable" && /(?:^|\.)csrf\(\)$/.test(receiver) && !developmentFile && !bearerOnly) {
       make("csrf", "medium", call, `Spring Security's CSRF protection is switched off. If a browser session (a cookie) logs users in, another site can make the browser send state-changing requests. ${stateless ? "(Reported with low confidence: the app is configured as stateless, where a token in a header replaces the cookie.) " : ""}Leave it on, or keep it off only for an API that authenticates with a token in the Authorization header and sets no session.`, stateless ? "low" : "medium");
     }
-    if (!isNew && name === "csrf" && args.some((a) => /disable\b/.test(a.text)) && !developmentFile) {
+    if (!isNew && name === "csrf" && args.some((a) => /disable\b/.test(a.text)) && !developmentFile && !bearerOnly) {
       make("csrf", "medium", call, `Spring Security's CSRF protection is switched off. If a browser session (a cookie) logs users in, another site can make the browser send state-changing requests. ${stateless ? "(Reported with low confidence: the app is configured as stateless.) " : ""}Leave it on, or keep it off only for a token-authenticated API.`, stateless ? "low" : "medium");
     }
     // Spring Security: every request allowed
     if (!isNew && name === "permitAll" && /(?:anyRequest\(\)|requestMatchers\("\/\*\*"\)|antMatchers\("\/\*\*"\)|authorizeRequests\(\)\.anyRequest\(\))$/.test(receiver) && !developmentFile) {
       make("broken-access-control", "medium", call, "anyRequest().permitAll() leaves every route open, including the ones that change or read private data. List the public routes explicitly and require authentication (anyRequest().authenticated()) for the rest.", "low");
+    }
+    // Spring Security: headers(h -> h.disable()), headers().disable()
+    if (!isNew && !developmentFile && ((name === "disable" && /(?:^|\.)headers\(\)$/.test(receiver)) || (name === "headers" && args.some((a) => /^\(?\s*(\w+)\s*\)?\s*->\s*\{?\s*\1\.disable\(\)|::disable$/.test(a.text))))) {
+      make("missing-security-headers", "medium", call, "Spring Security's response headers are switched off (X-Frame-Options, X-Content-Type-Options, Cache-Control, HSTS). Keep the defaults and add a Content-Security-Policy.");
+    }
+    // Spring Security: the H2 console open without sign-in
+    if (!isNew && name === "permitAll" && /(?:toH2Console\(\)|"\/h2-console[^"]*"\)*)\)$/.test(receiver) && !developmentFile) {
+      make("debug-endpoint", "high", call, "The H2 database console is open without sign-in: whoever reaches it can read and change the database. Remove the permitAll() rule and disable the console outside your own machine.");
     }
     // CORS: every origin, with credentials
     if (!isNew && /^(?:allowedOrigins|allowedOriginPatterns|setAllowedOrigins|setAllowedOriginPatterns|addAllowedOrigin|addAllowedOriginPattern)$/.test(name) && args.some((a) => /^"\*"$|\{\s*"\*"\s*\}/.test(a.text) || /asList\("\*"\)|List\.of\("\*"\)/.test(a.text))) {
@@ -253,5 +280,6 @@ export function secretFindings(root: SyntaxNode, text: string, filePath: string)
       sinkSnippet: (lines[literal.startPosition.row] ?? "").split(value).join("<redacted>").trim().slice(0, 160),
     });
   }
+  if (!fixtureLike) for (const finding of envFallbackFindings(text, filePath, "java", findings)) add(finding);
   return findings;
 }

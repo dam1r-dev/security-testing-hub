@@ -5,6 +5,9 @@ import { applyInlineSuppressions } from "../suppress";
 import { Finding, ScanResult } from "../types";
 import { analyzeFirebaseRules, analyzeRealtimeDatabaseRules } from "./firebase-rules";
 import { SqlFile, analyzeSupabaseSql } from "./supabase-sql";
+import { SPRING_CONFIG_FILE, analyzeSpringConfig } from "./java-config";
+import { envFallbackFindings } from "../secrets/fallback";
+import { DOCKERFILE, LOCAL_DOCKERFILE, WORKFLOW_FILE, analyzeDockerfile, analyzeWorkflow } from "./ci";
 
 /**
  * Finds and checks the files that are not source code but decide who can read your data:
@@ -73,11 +76,20 @@ interface Candidates {
   sql: string[];
   rules: string[];
   rtdb: string[];
+  /** Spring Boot settings files. */
+  spring: string[];
+  /** docker-compose files that may run the app (not the local-development variants). */
+  compose: string[];
+  /** Dockerfiles that build the shipped image (not Dockerfile.dev and friends). */
+  docker: string[];
   /** Application source files, to see whether the app ships the Supabase anon key to browsers. */
   source: string[];
 }
 
 const MAX_SOURCE_FILES = 1500;
+const COMPOSE_FILE = /^(?:docker-)?compose(?:[.-][\w.-]+)?\.ya?ml$/i;
+// docker-compose.dev.yml, compose.override.yaml, docker-compose.test.yml: made for one developer's machine or CI
+const LOCAL_COMPOSE_FILE = /[.-](?:dev|development|local|test|testing|ci|e2e|override)[.-]/i;
 const BROWSER_SUPABASE = /(?:NEXT_PUBLIC|VITE|REACT_APP|EXPO_PUBLIC|NUXT_PUBLIC|PUBLIC)_SUPABASE|createBrowserClient|import\.meta\.env\.\w*SUPABASE|anon[_-]?key|["']use client["']/i;
 
 /**
@@ -97,7 +109,7 @@ function anonKeyShipped(sources: string[]): boolean | undefined {
 }
 
 function collect(root: string, skipDirs: Set<string>, isIgnored: (relative: string) => boolean): Candidates {
-  const found: Candidates = { sql: [], rules: [], rtdb: [], source: [] };
+  const found: Candidates = { sql: [], rules: [], rtdb: [], spring: [], compose: [], docker: [], source: [] };
   const stack = [root];
   while (stack.length > 0) {
     const current = stack.pop() as string;
@@ -114,6 +126,9 @@ function collect(root: string, skipDirs: Set<string>, isIgnored: (relative: stri
         if (!skipDirs.has(entry.name) && !entry.name.startsWith(".")) stack.push(full);
       } else if (entry.isFile()) {
         if (/\.sql$/i.test(entry.name)) found.sql.push(full);
+        else if (SPRING_CONFIG_FILE.test(entry.name)) found.spring.push(full);
+        else if (COMPOSE_FILE.test(entry.name) && !LOCAL_COMPOSE_FILE.test(entry.name)) found.compose.push(full);
+        else if (DOCKERFILE.test(entry.name) && !LOCAL_DOCKERFILE.test(entry.name)) found.docker.push(full);
         else if (/\.rules$/i.test(entry.name)) found.rules.push(full);
         else if (/\.rules\.json$/i.test(entry.name) || entry.name === "database.rules.json") found.rtdb.push(full);
         else if (/\.(?:[cm]?[jt]sx?|vue|svelte)$/i.test(entry.name) && found.source.length < MAX_SOURCE_FILES) found.source.push(full);
@@ -171,6 +186,55 @@ export function scanBackendConfigs(root: string, skipDirs: Set<string>, isIgnore
     if (text === undefined) continue;
     texts.set(file, text);
     addFindings(file, analyzeRealtimeDatabaseRules(text, file));
+  }
+
+  // Spring Boot settings: listed only when something in them is reported.
+  for (const file of candidates.spring) {
+    const text = read(file);
+    if (text === undefined) continue;
+    const findings = analyzeSpringConfig(text, file);
+    if (findings.length === 0) continue;
+    texts.set(file, text);
+    addFindings(file, findings);
+  }
+
+  // docker-compose: `JWT_SECRET: ${JWT_SECRET:-demo}` runs with the demo value wherever the variable is not set.
+  for (const file of candidates.compose) {
+    const text = read(file);
+    if (text === undefined) continue;
+    const findings = envFallbackFindings(text, file, "compose");
+    if (findings.length === 0) continue;
+    texts.set(file, text);
+    addFindings(file, findings);
+  }
+
+  // Dockerfiles: who the app runs as, which base image, secrets baked into layers.
+  for (const file of candidates.docker) {
+    const text = read(file);
+    if (text === undefined) continue;
+    const findings = analyzeDockerfile(text, file);
+    if (findings.length === 0) continue;
+    texts.set(file, text);
+    addFindings(file, findings);
+  }
+
+  // GitHub Actions workflows (.github is a hidden folder the walk above skips): only the scanned project's own.
+  const workflows = path.join(root, ".github", "workflows");
+  let workflowNames: string[] = [];
+  try {
+    workflowNames = fs.readdirSync(workflows).filter((name) => WORKFLOW_FILE.test(name));
+  } catch {
+    // no workflows
+  }
+  for (const name of workflowNames) {
+    const file = path.join(workflows, name);
+    if (isIgnored(path.relative(root, file).split(path.sep).join("/"))) continue;
+    const text = read(file);
+    if (text === undefined) continue;
+    const findings = analyzeWorkflow(text, file);
+    if (findings.length === 0) continue;
+    texts.set(file, text);
+    addFindings(file, findings);
   }
 
   for (const file of [...texts.keys()].sort()) {

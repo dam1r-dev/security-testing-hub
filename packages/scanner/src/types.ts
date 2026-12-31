@@ -25,6 +25,7 @@ export type VulnerabilityType =
   | "exposed-files"
   | "vulnerable-dependency"
   | "mass-assignment"
+  | "sensitive-data-exposure"
   | "prototype-pollution"
   | "webhook-signature"
   | "insecure-token-storage"
@@ -34,7 +35,9 @@ export type VulnerabilityType =
   | "tls-verification"
   | "regex-injection"
   | "debug-endpoint"
-  | "missing-security-headers";
+  | "missing-security-headers"
+  | "insecure-ci-workflow"
+  | "insecure-container";
 
 export type Severity = "critical" | "high" | "medium" | "low";
 

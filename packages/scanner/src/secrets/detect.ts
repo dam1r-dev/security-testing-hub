@@ -21,7 +21,8 @@ export interface KnownSecret {
 }
 
 const PLACEHOLDER = /(example|your[_-]|xxxx|placeholder|dummy|fake|sample|changeme|replace[_-]?me|dev[_-]only|\bstub[_-]|<[^>\s]+>|\*{3,}|\.{3,}|0{8,}|1234567890|abcdefgh)/i;
-const LOCAL_HOST = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[?::1\]?|host\.docker\.internal)$/i;
+const DUMMY_PASSWORD = /^(?:pass(?:word)?|passwd|pwd|secret|changeme|user|admin|root|guest|test|example|x+|\*+)$/i;
+const LOCAL_HOST =/^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[?::1\]?|host\.docker\.internal)$/i;
 
 /** A line that names a made-up person (`alice@example.com`) next to a password is a demo login, not a leaked credential. */
 export function isDemoLogin(source: string, index: number): boolean {
@@ -124,6 +125,8 @@ export const KNOWN_SECRETS: KnownSecret[] = [
       const password = m[2] ?? "";
       const host = m[3] ?? "";
       // Local development databases and template placeholders aren't a leak.
+      // `redis://user:pass@host` in documentation: a stand-in password or host name, not a credential
+      if (DUMMY_PASSWORD.test(password) || /^(?:host|hostname|your[-_]?host|server)$/i.test(host)) return false;
       return !LOCAL_HOST.test(host) && !isPlaceholder(password) && !/^\$\{|^\{\{|^%/.test(password) && !isPlaceholder(host);
     },
   },

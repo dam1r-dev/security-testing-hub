@@ -2,6 +2,31 @@
 
 Both packages (`security-hub-scanner`, `security-hub`) are released together at the same version.
 
+## Unreleased
+
+- Java: access control in Spring controllers (IDOR, admin routes without a role, entities with secrets in responses, mass assignment,
+  sign-in without a rate limit), security headers switched off, open H2 console, Spring settings that show stack traces.
+  New rule `sensitive-data-exposure`.
+- `hardcoded-secret`: secrets read from the environment with a value written in the code for when the variable is missing
+  (`process.env.JWT_SECRET || "dev-secret"`, `os.environ.get("SECRET_KEY", "...")`, `env('APP_KEY', '...')`, Go `getEnv("X", "...")`,
+  Java `@Value("${app.jwt.secret:...}")`, `${JWT_SECRET:...}` in Spring settings, `${JWT_SECRET:-...}` in docker-compose files). Placeholders such
+  as `change-me` are reported here, because that is the value a forgotten deployment signs with. docker-compose files are now read.
+- GitHub Action: a pull request can no longer hide its own findings unnoticed. The base branch's `.security-hub-baseline.json`
+  is used on pull requests (entries the pull request adds hide nothing); every `security-hub-ignore` comment on an added line
+  gets a warning annotation; the comment lists those and any edit to the baseline, `.security-hub-ignore` or `.security-hub.json`
+  under "Suppressions changed in this pull request".
+- `scan --audit` checks Go, Python, PHP, Rust, Ruby and Java dependencies too, against OSV.dev: `go.mod` (and the Go toolchain for
+  standard-library advisories), pinned `requirements*.txt`, `poetry.lock`, `uv.lock`, `Pipfile.lock`, `composer.lock`, `Cargo.lock`,
+  `Gemfile.lock`, `gradle.lockfile`, `pom.xml`, and every library inside a Spring Boot jar already built in `target/` or `build/libs/`
+  (that is where Tomcat, Jackson and Spring Security versions live), in the scanned folder and up to three levels below it.
+  npm projects still use `npm audit`, now in every folder with a `package.json`. Unpinned requirements and a `pyproject.toml` without a lock file are named.
+- Two new rules (39 in all). `insecure-ci-workflow`: GitHub Actions script injection (`${{ github.event.pull_request.title }}` in `run:` or
+  `github-script`), `pull_request_target` / `workflow_run` that check out the pull request's code, `permissions: write-all`, third-party
+  actions on a branch or tag, `curl | sh`, security checks with `continue-on-error`. `insecure-container`: Dockerfiles that run as root,
+  build on `:latest` or pipe a download into a shell; secrets in `ENV` / `ARG` are reported as `hardcoded-secret`.
+- `csrf` (Spring): no longer reported for a stateless API that authenticates with a bearer token (`oauth2ResourceServer`, a JWT filter
+  before the login filter) and has no cookie login (`formLogin`, `httpBasic`, `rememberMe`, `oauth2Login`, a token read from a cookie).
+
 ## 0.11.0 - 2026-11-06
 
 ### Added

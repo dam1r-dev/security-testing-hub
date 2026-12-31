@@ -95,6 +95,9 @@ const HOW_TO_FIX: Record<VulnerabilityType, string> = {
     "Do not pass the whole request body to the database. Pick the fields this endpoint accepts (const { name, email } = req.body) " +
     "or validate the body with a schema that lists them (zod .pick / .strict), and set sensitive fields (role, isAdmin, balance, " +
     "price, ownerId, emailVerified) only on the server from trusted data.",
+  "sensitive-data-exposure":
+    "Do not return database entities. Return a DTO that lists only the fields the screen needs, or mark secret fields (password hash, " +
+    "personal number, tokens) so they are never serialised (@JsonIgnore).",
   "prototype-pollution":
     "Do not deep-merge request data into an object, and do not use request data as a key of a nested assignment. Pick the fields you " +
     "accept; if a merge is needed, reject the keys __proto__, constructor and prototype first, or merge into Object.create(null) / a Map, " +
@@ -126,6 +129,14 @@ const HOW_TO_FIX: Record<VulnerabilityType, string> = {
     "Delete the route or call that shows the inside of the server. Never put process.env, os.environ, app.config, $_ENV / $_SERVER or phpinfo() in a response: " +
     "they hold the database password and every API key. A debugging page may exist only when NODE_ENV (or the framework's debug flag) says development, behind your login. " +
     "In GraphQL set introspection (and GraphiQL / Playground) to process.env.NODE_ENV !== 'production'.",
+  "insecure-ci-workflow":
+    "Never put ${{ github.event.* }} text (titles, bodies, branch names, commit messages) inside run: or a github-script script: pass it " +
+    "through env: and use \"$VAR\" in the shell. With pull_request_target or workflow_run, do not check out the pull request's code in a job " +
+    "that has secrets or a write token; use the plain pull_request trigger instead. Set permissions: to the least the job needs, pin " +
+    "third-party actions to a full commit SHA, and do not pipe downloads into a shell.",
+  "insecure-container":
+    "Add a non-root user to the final stage (RUN useradd --system app, then USER app, or use a -nonroot / distroless base image), pin the base " +
+    "image to a version (node:22.11-slim, ideally with @sha256:...), and download install scripts to a file you check (checksum) instead of curl | sh.",
   "missing-security-headers":
     "Add the standard security headers once, in one place. Express: app.use(helmet()) (npm install helmet). Flask: Talisman(app) from flask-talisman. FastAPI: a middleware " +
     "that sets Content-Security-Policy, X-Content-Type-Options: nosniff, X-Frame-Options: DENY and Strict-Transport-Security. Start the CSP in report-only mode if the app uses inline scripts, then tighten it.",

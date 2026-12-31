@@ -1,6 +1,7 @@
 import { SyntaxNode, findNodes, snippet, toLocation } from "../parsers/utils";
 import { isFixturePath } from "../analyzers/hardcoded-secret";
 import { findKnownSecrets, isDemoLogin, isPlaceholder, isSensitiveName, isSigningSecretName, looksLikeSecret, normalizeName, redact } from "../secrets/detect";
+import { envFallbackFindings } from "../secrets/fallback";
 import { Finding, Severity, VulnerabilityType } from "../types";
 import { calleeText, callArguments } from "./engine";
 import { isStringLiteral, literalValue } from "./sinks";
@@ -292,5 +293,6 @@ export function secretFindings(root: SyntaxNode, text: string, filePath: string)
       sinkSnippet: (lines[literal.startPosition.row] ?? "").split(value).join("<redacted>").trim().slice(0, 160),
     });
   }
+  if (!fixtureLike) for (const finding of envFallbackFindings(text, filePath, "go", findings)) add(finding);
   return findings;
 }
