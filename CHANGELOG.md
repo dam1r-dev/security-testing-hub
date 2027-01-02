@@ -2,7 +2,7 @@
 
 Both packages (`security-hub-scanner`, `security-hub`) are released together at the same version.
 
-## Unreleased
+## 0.12.0 - 2027-01-02
 
 - Five new rules (44 in all) for applications built on language models and for AI coding agents, after the OWASP Top 10 for LLM
   Applications (2026) and this year's attacks on agents: `prompt-injection` (request input in the system prompt; high when the model

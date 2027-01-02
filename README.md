@@ -365,7 +365,7 @@ This is a v1 MVP, built to a **realistic** plan (see
 [docs/dev-plan.md](docs/dev-plan.md)) rather than an idealized one:
 
 - **JavaScript / TypeScript, Python, PHP, Go and Java.** Python, PHP, Go and Java are newer and
-  less measured (see docs/validation.md). Go (0.10.0) and Java (0.11.0) are the youngest: checked on 15 and 11 real projects, no stored XSS or
+  less measured (see docs/validation.md). Go (0.10.0), Java (0.11.0) and the language-model / AI agent rules (0.12.0) are the youngest: checked on 15 and 11 real projects, no stored XSS or
   field-to-field flows yet, JSP / Thymeleaf templates are not read, and calls through interfaces with several implementations are not followed.
 - **Taint follows calls, not return values.** Request data is tracked through
   local variables, destructuring and template strings, and **into** the

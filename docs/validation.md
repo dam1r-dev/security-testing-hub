@@ -587,7 +587,7 @@ vulnerable apps (java-sec-code, WebGoat, DVJA) and Snyk's java-goof, and real Sp
 - **Parity:** the browser build (WebAssembly) and the native build give identical findings on `examples/vulnerable-java-app` (the web-parity test).
 - **Speed:** the Benchmark (2 770 files) takes 30 s here, halo (1 775 files) 23 s; the other nine projects 0.1-8 s each.
 
-### Round 21 — env-fallback secrets, CI workflows, Dockerfiles, OSV audit (unreleased)
+### Round 21 — env-fallback secrets, CI workflows, Dockerfiles, OSV audit (0.12.0)
 
 Corpus 10: 15 small public projects found by stack (Spring Boot + JWT, Django REST, FastAPI, Flask, Laravel, Node/Next, Go;
 each with a Dockerfile, a compose file or workflows), shallow clones, nothing installed or run. One more did not clone.
@@ -612,7 +612,7 @@ each with a Dockerfile, a compose file or workflows), shallow clones, nothing in
   critical); the three without are honest (no pinned versions, or no lock file). Two critical ones were checked by hand against
   their OSV entries.
 
-### Round 22 — language-model applications and AI agent files (unreleased)
+### Round 22 — language-model applications and AI agent files (0.12.0)
 
 Nine local projects that talk to models or define tools (18 600 files): an open-source agent harness with MCP servers
 (11 258 files), a published MCP memory server (753), a skills collection (6 220), a chess coach on OpenRouter, a voice-clone

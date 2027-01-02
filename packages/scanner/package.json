@@ -1,6 +1,6 @@
 {
   "name": "security-hub-scanner",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "The engine behind security-hub: Tree-sitter parsing, taint analysis and 44 rules for JavaScript, TypeScript, Python, PHP, Go and Java. Use the `security-hub` CLI unless you are building your own tooling.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
