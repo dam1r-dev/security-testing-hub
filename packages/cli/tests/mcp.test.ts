@@ -73,7 +73,7 @@ describe("security-hub mcp", () => {
     const explained = call(".", "explain_rule", { rule: "prompt-injection" });
     expect(explained.result?.structuredContent.name).toBe("Prompt injection");
     expect(call(".", "explain_rule", { rule: "nope" }).result?.isError).toBe(true);
-    expect(call(".", "list_rules").result?.structuredContent.rules.length).toBe(44);
+    expect(call(".", "list_rules").result?.structuredContent.rules.length).toBe(45);
     expect((handleMessage({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "rm" } }, { root: ".", allowAnyPath: false }) as Reply).error?.code).toBe(-32602);
   });
 

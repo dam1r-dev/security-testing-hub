@@ -994,6 +994,14 @@ Packages from a private registry (`@scope:registry=` in `.npmrc`, `--extra-index
 `file:` / git dependencies, and the project's own packages are not looked up. Only the package names are sent to
 registry.npmjs.org, api.npmjs.org and pypi.org.
 
+## `price-tampering` (high) — payments
+
+The amount of a payment comes from the request: `stripe.paymentIntents.create({ amount: body.amount })`, `amount: req.body.amount * 100`,
+`unit_amount` inside `line_items[].price_data` of a Checkout Session, `stripe.Charge.create`, invoice items, payment links, PayPal
+`orders.create` (`amount.value`), and the Python `stripe.PaymentIntent.create(amount=...)` / `stripe.checkout.Session.create(...)` forms.
+A cast does not help (`Number(x)`, `int(x)` still carry the buyer's number). **Left alone:** a Stripe Price id (`price: priceId`, its
+amount is fixed in Stripe), a server price times a quantity (`product.price * quantity`), the app's own `createOrder(...)` functions.
+
 ## Not covered by static analysis (see the manual testing guide instead)
 
 Two classes from the same attack list this scanner targets aren't reliably

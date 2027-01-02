@@ -4,6 +4,7 @@ Both packages (`security-hub-scanner`, `security-hub`) are released together at 
 
 ## 0.12.0 - 2027-01-02
 
+- New rule `price-tampering` (45 in all): the amount a Stripe / PayPal payment charges comes from the request (JS and Python).
 - `security-hub probe <url> --i-own-this`: checks the deployed site from the outside: keys in the JavaScript bundles, Supabase tables the public
   anon key can read (column names only, never values), open Firebase databases and buckets, exposed `.env` / `.git` / source maps, CORS
   with credentials, headers and cookie flags. GET only, at most 80 requests. See docs/probe.md.

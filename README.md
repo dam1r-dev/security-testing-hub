@@ -43,7 +43,7 @@ finding is left in the files it changed. The agent then scans, fixes and scans a
 JavaScript bundles, Supabase tables the public key can read, open Firebase data, exposed `.env` / `.git` / source maps, CORS and
 headers. GET requests only, nothing printed from your database. See [docs/probe.md](docs/probe.md).
 
-## What it detects (44 rules)
+## What it detects (45 rules)
 
 | Vulnerability | CWE | Analyzer |
 |---|---|---|
@@ -63,6 +63,7 @@ headers. GET requests only, nothing printed from your database. See [docs/probe.
 | Tool gives the model too much power (LLM06) | [OWASP LLM06](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/) | AI SDK `tool()`, MCP `server.tool()`, LangChain / FastMCP / OpenAI Agents tools that run a shell, SQL, a file read or a fetch with the model's arguments |
 | Unsafe AI agent configuration | [CWE-1427](https://cwe.mitre.org/data/definitions/1427.html) | hidden Unicode in `AGENTS.md` / `.cursorrules` / `CLAUDE.md` (rules file backdoor), injected instructions, unpinned `npx -y` MCP servers, secrets in `.mcp.json`, `chat.tools.autoApprove`; bidi overrides in code (Trojan Source) |
 | Suspicious dependency (`--audit`) | [CWE-1357](https://cwe.mitre.org/data/definitions/1357.html) | a dependency npm / PyPI does not know (a name an AI invented: slopsquatting), one letter off a popular package, or almost never downloaded |
+| Price set by the client | [CWE-602](https://cwe.mitre.org/data/definitions/602.html) | `stripe.paymentIntents.create({ amount: req.body.amount })`, `unit_amount` from the request in a Checkout Session, PayPal `amount.value` (JS and Python; a Stripe Price id or `price * quantity` is fine) |
 | Insecure Role Assignment | [CWE-639](https://cwe.mitre.org/data/definitions/639.html) | pattern match (role/admin field read from client input) |
 | Insecure File Upload | [CWE-434](https://cwe.mitre.org/data/definitions/434.html) | pattern match (upload filter trusts Content-Type only) |
 | Username Enumeration | [CWE-203](https://cwe.mitre.org/data/definitions/203.html) | pattern match (distinct login error messages) |

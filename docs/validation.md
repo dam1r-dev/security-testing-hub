@@ -631,6 +631,16 @@ tool, a hackathon app, a teaching site, JumaTime and this repository.
   `echarts` is one letter from `recharts`, and both are real. A look-alike is now reported only when the package has fewer than
   5 000 weekly downloads (a squat has no download history). Second run: 0.
 
+### Round 23 — `price-tampering`, `probe`, the MCP server (0.12.0)
+
+- **`price-tampering`:** no payment code in any local corpus, so it is measured by fixtures only (`tests/price-tampering.test.ts`: amounts
+  from the request with and without casts, nested Checkout line items, Python; next to a Stripe Price id, a server price times a quantity
+  and an app function named `createOrder`). Real-world precision is not measured yet.
+- **`probe`:** run against two live sites the owner deploys (a Next.js site on Vercel and a Next.js + Supabase-free league site): 30 and
+  23 requests, 0 findings. Both set security headers, ship no keys and serve no dot-files; the SPA fallback (every path answers with
+  the index page) was not mistaken for an exposed `.env`. The Supabase and Firebase checks are covered by fixtures only.
+- **MCP server:** a real stdio session (initialize, notifications/initialized, tools/call scan) is part of the test suite.
+
 ## What the scanner still misses (false negatives)
 
 After round 3, the remaining misses in the two deliberately vulnerable apps are

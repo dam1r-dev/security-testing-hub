@@ -215,6 +215,11 @@ const RULE_DESCRIPTIONS: Record<VulnerabilityType, { name: string; description: 
     description: "A dependency does not exist in the registry (a name an AI assistant invented: anyone can register it), is one letter away from a popular package, or is new and barely used.",
     helpUri: "https://cwe.mitre.org/data/definitions/1357.html",
   },
+  "price-tampering": {
+    name: "Price set by the client",
+    description: "The amount a payment charges (Stripe, PayPal) comes from the request, so the buyer chooses what they pay.",
+    helpUri: "https://cwe.mitre.org/data/definitions/602.html",
+  },
   "debug-mode": {
     name: "Debug mode enabled",
     description: "The development server or framework debug mode is on, which exposes an interactive debugger or detailed errors to visitors.",

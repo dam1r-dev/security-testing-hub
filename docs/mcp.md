@@ -33,7 +33,7 @@ Existing files are merged (your other servers, rules and hooks stay), running it
 | `scan` | scans the project, a folder or a file: score, counts, findings most severe first. `min_severity`, `changed_since` (e.g. `main`: only your changes, committed or not), `include_tests`, `max_findings` |
 | `fix_prompt` | step-by-step fix instructions for all findings, or one (`file` + `line`, or `rule`) |
 | `explain_rule` | what a rule id means and how to fix it in general |
-| `list_rules` | the 44 rule ids |
+| `list_rules` | the 45 rule ids |
 | `audit_dependencies` | known-vulnerable versions (npm audit, OSV.dev) and suspicious packages (names npm / PyPI do not know, look-alikes). The only tool that uses the network: it sends package names and versions |
 
 By hand, if you prefer:

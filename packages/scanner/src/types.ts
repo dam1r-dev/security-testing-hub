@@ -42,7 +42,8 @@ export type VulnerabilityType =
   | "insecure-llm-output"
   | "llm-excessive-agency"
   | "ai-agent-config"
-  | "suspicious-dependency";
+  | "suspicious-dependency"
+  | "price-tampering";
 
 export type Severity = "critical" | "high" | "medium" | "low";
 
