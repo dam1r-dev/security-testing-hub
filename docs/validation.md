@@ -641,6 +641,20 @@ tool, a hackathon app, a teaching site, JumaTime and this repository.
   the index page) was not mistaken for an exposed `.env`. The Supabase and Firebase checks are covered by fixtures only.
 - **MCP server:** a real stdio session (initialize, notifications/initialized, tools/call scan) is part of the test suite.
 
+### Round 24 — app wiring checks and `price-tampering` on 19 public repos (0.12.0)
+
+Shallow clones of 19 public projects picked for the code these checks read: Stripe SaaS starters and Stripe samples (7), Supabase
+apps (3), GraphQL servers (graphql-yoga with its examples, prisma-examples, an Apollo boilerplate), and OAuth examples (passport,
+lucia, NextAuth, Flask and Authlib clients), plus documenso. 3,979 files.
+
+- **First pass:** 8 findings. 7 were GraphQL mutations in graphql-yoga's demo servers, which have no users at all (a public counter,
+  a todo list). The mutation check now reports only when a sibling mutation in the same resolver map checks the caller, the
+  "forgot one" pattern. **Second pass:** 1 finding, a true positive: chatbot-ui's `next.config.js` allows images from
+  `hostname: "**"`.
+- **`price-tampering`:** 0 findings. All seven Stripe projects take a price id or look the price up on the server, so there was
+  nothing to find. Recall is measured by fixtures only.
+- **OAuth state, public buckets:** the corpus has no instance of either, so these are also measured by fixtures only.
+
 ## What the scanner still misses (false negatives)
 
 After round 3, the remaining misses in the two deliberately vulnerable apps are

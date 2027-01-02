@@ -4,6 +4,9 @@ Both packages (`security-hub-scanner`, `security-hub`) are released together at 
 
 ## 0.12.0 - 2027-01-02
 
+- App wiring checks (under existing rule ids): public Supabase buckets with private-sounding names, OAuth logins without `state`,
+  Apollo `csrfPrevention: false`, the Next.js image optimizer open to every host, and GraphQL mutations that skip the caller check
+  their sibling mutations make.
 - GitHub Action: one-click fixes. On pull requests, the findings `security-hub fix` can repair on added lines get a review comment with a
   `suggestion` block ("Commit suggestion"). New input `suggestions` (default true).
 - New rule `price-tampering` (45 in all): the amount a Stripe / PayPal payment charges comes from the request (JS and Python).

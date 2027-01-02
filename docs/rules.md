@@ -1002,6 +1002,18 @@ The amount of a payment comes from the request: `stripe.paymentIntents.create({ 
 A cast does not help (`Number(x)`, `int(x)` still carry the buyer's number). **Left alone:** a Stripe Price id (`price: priceId`, its
 amount is fixed in Stripe), a server price times a quantity (`product.price * quantity`), the app's own `createOrder(...)` functions.
 
+## App wiring checks (0.12.0)
+
+Reported under existing rule ids:
+
+| Rule | What | Left alone |
+| --- | --- | --- |
+| `supabase-rls` (high) | A Storage bucket created public (`insert into storage.buckets (...) values ('invoices', ..., true)`, `storage.createBucket('documents', { public: true })`) whose name says it holds private files (invoices, documents, passports, exports, attachments...) | avatars, images and other public assets |
+| `csrf` (medium) | OAuth login without `state`: a passport OAuth 2 strategy (`passport-github2`, `passport-google-oauth20`, ...) without `state: true`, or a hand-built `/authorize?client_id=...` URL in a file that never uses a state | strategies with `state`, `pkce` or a `store`; OpenID Connect strategies; PKCE (`code_challenge`) |
+| `csrf` (medium) | Apollo Server with `csrfPrevention: false` | |
+| `ssrf` (medium) | `next.config` `images.remotePatterns` with `hostname: '**'` (or `domains: ['*']`): `/_next/image` becomes an open proxy | a list of exact hosts |
+| `broken-access-control` (medium, low confidence) | A GraphQL resolver-map mutation that changes data (`delete*`, `update*`, `transfer*`...) and never looks at the caller, **when a sibling mutation in the same map does** | sign-up / login style mutations, resolvers wrapped in `withAuth(...)`, files using graphql-shield or an `@auth` directive, demo APIs with no access control at all |
+
 ## Not covered by static analysis (see the manual testing guide instead)
 
 Two classes from the same attack list this scanner targets aren't reliably

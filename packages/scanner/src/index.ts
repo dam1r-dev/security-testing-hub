@@ -38,6 +38,7 @@ import { GoAnalyzer } from "./go/analyzer";
 import { JavaAnalyzer } from "./java/analyzer";
 import { LlmAnalyzer } from "./analyzers/llm";
 import { PriceTamperingAnalyzer } from "./analyzers/price-tampering";
+import { AppSecurityAnalyzer } from "./analyzers/app-security";
 import { InsecureCorsAnalyzer } from "./analyzers/cors";
 import { InsecureJwtAnalyzer } from "./analyzers/jwt";
 import { MissingRateLimitAnalyzer } from "./analyzers/rate-limit";
@@ -185,6 +186,7 @@ export function defaultAnalyzers(): Analyzer[] {
     new JavaAnalyzer(),
     new LlmAnalyzer(),
     new PriceTamperingAnalyzer(),
+    new AppSecurityAnalyzer(),
   ];
 }
 
