@@ -1,3 +1,4 @@
+import { clearFsCache } from "./fs-cache";
 import * as fs from "fs";
 import * as path from "path";
 import { BudgetExceeded, FILE_BUDGET_MS, startBudget } from "./budget";
@@ -338,6 +339,7 @@ function readIgnoreFile(rootDir: string): string[] {
 export function scanPath(targetPath: string, options: ScanOptions = {}): ScanSummary {
   const analyzers = options.analyzers ?? defaultAnalyzers();
   forgetTemplates(); // templates are read by the Python and PHP rules: a new scan reads them again
+  clearFsCache(); // file-existence memo from an earlier scan
   const start = Date.now();
   const stat = fs.statSync(targetPath);
   const config = options.config === false ? emptyConfig() : (options.config ?? loadConfig(stat.isDirectory() ? targetPath : path.dirname(targetPath)).config);
@@ -428,3 +430,5 @@ export function scanPath(targetPath: string, options: ScanOptions = {}): ScanSum
     ...(disabledCount > 0 ? { disabledCount } : {}),
   };
 }
+
+export { scanPathCached, CachedScan } from "./scan-cache";

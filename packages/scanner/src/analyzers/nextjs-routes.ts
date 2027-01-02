@@ -1,3 +1,4 @@
+import { exists } from "../fs-cache";
 import * as fs from "fs";
 import * as path from "path";
 import { SyntaxNode, findNodes } from "../parsers/utils";
@@ -99,7 +100,7 @@ export function hasNearbyMiddlewareWithAuthHint(filePath: string): boolean {
   for (let depth = 0; depth < 8; depth++) {
     for (const name of MIDDLEWARE_FILENAMES) {
       const candidate = path.join(dir, name);
-      if (!fs.existsSync(candidate)) continue;
+      if (!exists(candidate)) continue;
       try {
         if (AUTH_HINT_IN_MIDDLEWARE.test(fs.readFileSync(candidate, "utf8"))) return true;
       } catch {
@@ -109,7 +110,7 @@ export function hasNearbyMiddlewareWithAuthHint(filePath: string): boolean {
 
     // Stop once we've checked the project root (package.json) — no point
     // searching further up into the user's filesystem.
-    if (fs.existsSync(path.join(dir, "package.json"))) break;
+    if (exists(path.join(dir, "package.json"))) break;
 
     const parent = path.dirname(dir);
     if (parent === dir) break; // reached the filesystem root

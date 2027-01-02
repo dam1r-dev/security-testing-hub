@@ -90,7 +90,7 @@ function agentsMd(file: string): PlannedFile {
   return plan(file, next, previous);
 }
 
-export const HOOK_COMMAND = `npx -y security-hub@${VERSION} scan . --changed-since HEAD --fail-on high --format text 1>&2 || exit 2`;
+export const HOOK_COMMAND = `npx -y security-hub@${VERSION} scan . --changed-since HEAD --cache --fail-on high --format text 1>&2 || exit 2`;
 
 function claudeHook(file: string): PlannedFile {
   const exists = fs.existsSync(file);

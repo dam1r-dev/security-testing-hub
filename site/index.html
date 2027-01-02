@@ -122,6 +122,18 @@
     </div>
   </section>
 
+  <section id="agents">
+    <h2>Inside your AI agent, in review, and after deploy</h2>
+    <p class="sub">The same scanner wherever the code is written, reviewed and shipped. New in 0.12.0.</p>
+    <pre class="code" data-copy="npx security-hub agent-setup . --write"><button type="button">Copy</button><code>npx security-hub agent-setup . --write   # Claude Code, Cursor, VS Code: MCP server + rules + hook</code></pre>
+    <pre class="code" data-copy="npx security-hub probe https://your-app.example --i-own-this"><button type="button">Copy</button><code>npx security-hub probe https://your-app.example --i-own-this   # check the live site from outside</code></pre>
+    <div class="grid3" style="margin-top:16px">
+      <div class="card"><h3>Your agent checks its own work</h3><p>An MCP server gives Claude Code, Cursor and Copilot a <code>scan</code> tool. A Claude Code hook sends the agent back when the files it just changed have a high or critical finding.</p></div>
+      <div class="card"><h3>One-click fixes in the pull request</h3><p>The GitHub Action posts a suggestion you apply with <em>Commit suggestion</em>: bound SQL parameters, a JWT expiry, a CORS origin, escaping.</p></div>
+      <div class="card"><h3>The deployed site, from outside</h3><p><code>probe</code> looks for keys in your JavaScript bundles, Supabase tables the public key can read, open Firebase, exposed <code>.env</code> and <code>.git</code>. Read-only, at most 80 requests, only for sites you own.</p></div>
+    </div>
+  </section>
+
   <section id="rules">
     <h2>What it finds</h2>
     <p class="sub">45 rules, built around what actually goes wrong in AI-generated projects: Express, Next.js (with Server Actions), SvelteKit, Remix, Nuxt, tRPC and Hono, Flask, FastAPI, Django, PHP, Go (net/http, gin, echo, fiber) and Java (Spring, Servlets), plus Supabase and Firebase.</p>

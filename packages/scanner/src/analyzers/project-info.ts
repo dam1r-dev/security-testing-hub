@@ -1,3 +1,4 @@
+import { exists } from "../fs-cache";
 import * as fs from "fs";
 import * as path from "path";
 import { FileCache } from "../file-cache";
@@ -30,7 +31,7 @@ export function isBearerOnlyProject(filePath: string): boolean {
   let dir = path.dirname(path.resolve(filePath));
   for (let depth = 0; depth < 10; depth++) {
     const candidate = path.join(dir, "package.json");
-    if (fs.existsSync(candidate)) {
+    if (exists(candidate)) {
       const cached = cache.get(candidate);
       if (cached !== undefined) return cached;
       const deps = readDependencyNames(candidate);
@@ -62,7 +63,7 @@ export function databaseKind(filePath: string): DatabaseKind {
   let dir = path.dirname(path.resolve(filePath));
   for (let depth = 0; depth < 10; depth++) {
     const candidate = path.join(dir, "package.json");
-    if (fs.existsSync(candidate)) {
+    if (exists(candidate)) {
       const cached = databaseKindCache.get(candidate);
       if (cached !== undefined) return cached;
       const deps = readDependencyNames(candidate) ?? [];
@@ -107,7 +108,7 @@ export function authKind(filePath: string): AuthKind {
   let dir = path.dirname(path.resolve(filePath));
   for (let depth = 0; depth < 10; depth++) {
     const candidate = path.join(dir, "package.json");
-    if (fs.existsSync(candidate)) {
+    if (exists(candidate)) {
       const cached = authKindCache.get(candidate);
       if (cached !== undefined) return cached;
       const deps = readDependencyNames(candidate) ?? [];
@@ -152,7 +153,7 @@ export function dependsOnRateLimiter(filePath: string): boolean {
   let dir = path.dirname(path.resolve(filePath));
   for (let depth = 0; depth < 10; depth++) {
     const candidate = path.join(dir, "package.json");
-    if (fs.existsSync(candidate)) return (readDependencyNames(candidate) ?? []).some((d) => RATE_LIMIT_DEPS.test(d));
+    if (exists(candidate)) return (readDependencyNames(candidate) ?? []).some((d) => RATE_LIMIT_DEPS.test(d));
     const parent = path.dirname(dir);
     if (parent === dir) break;
     dir = parent;
@@ -174,7 +175,7 @@ function stripComments(text: string): string {
 function projectRoot(filePath: string): string | undefined {
   let dir = path.dirname(path.resolve(filePath));
   for (let depth = 0; depth < 10; depth++) {
-    if (fs.existsSync(path.join(dir, "package.json"))) return dir;
+    if (exists(path.join(dir, "package.json"))) return dir;
     const parent = path.dirname(dir);
     if (parent === dir) break;
     dir = parent;

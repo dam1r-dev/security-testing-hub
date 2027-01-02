@@ -14,7 +14,7 @@ import {
   fixPromptFor,
   howToFix,
   ruleInfo,
-  scanPath,
+  scanPathCached,
   toFixPrompt,
 } from "security-hub-scanner";
 import { auditResults } from "./audit";
@@ -121,7 +121,7 @@ function severityArg(value: unknown): Severity {
 
 function runScan(args: Record<string, unknown>, context: ToolContext): { summary: ScanSummary; target: string } {
   const target = resolveTarget(args.path, context);
-  const raw = scanPath(target, { includeTests: args.include_tests === true });
+  const raw = scanPathCached(target, { includeTests: args.include_tests === true }).summary;
   let files: string[] | undefined;
   if (typeof args.changed_since === "string" && args.changed_since !== "") {
     if (!/^[\w./@^~-]{1,200}$/.test(args.changed_since) || args.changed_since.startsWith("-")) throw new ToolError("changed_since must be a git ref such as main or HEAD~1");

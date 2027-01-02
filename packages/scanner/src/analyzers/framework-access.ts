@@ -1,3 +1,4 @@
+import { exists } from "../fs-cache";
 import * as fs from "fs";
 import * as path from "path";
 import { ParsedFile } from "../parsers/ast-parser";
@@ -129,14 +130,14 @@ function walkUpFor(start: string, names: string[], read: (text: string) => boole
   for (let depth = 0; depth < 8; depth++) {
     for (const name of names) {
       const candidate = path.join(dir, name);
-      if (!fs.existsSync(candidate)) continue;
+      if (!exists(candidate)) continue;
       try {
         if (read(fs.readFileSync(candidate, "utf8"))) return true;
       } catch {
         // an unreadable file: keep looking
       }
     }
-    if (fs.existsSync(path.join(dir, "package.json"))) break;
+    if (exists(path.join(dir, "package.json"))) break;
     const parent = path.dirname(dir);
     if (parent === dir) break;
     dir = parent;
@@ -153,14 +154,14 @@ function hasEnforcingHook(filePath: string, framework: Framework): boolean {
     let dir = path.dirname(path.resolve(filePath));
     for (let depth = 0; depth < 8; depth++) {
       const middleware = path.join(dir, "server", "middleware");
-      if (fs.existsSync(middleware)) {
+      if (exists(middleware)) {
         try {
           if (fs.readdirSync(middleware).some((f) => /\.[cm]?[jt]s$/.test(f) && ENFORCING_HOOK.test(fs.readFileSync(path.join(middleware, f), "utf8")))) return true;
         } catch {
           // unreadable: not evidence
         }
       }
-      if (fs.existsSync(path.join(dir, "package.json"))) break;
+      if (exists(path.join(dir, "package.json"))) break;
       const parent = path.dirname(dir);
       if (parent === dir) break;
       dir = parent;

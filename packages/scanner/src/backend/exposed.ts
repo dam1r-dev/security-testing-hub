@@ -1,3 +1,4 @@
+import { exists } from "../fs-cache";
 import * as fs from "fs";
 import * as path from "path";
 import { parseFile } from "../parsers/ast-parser";
@@ -103,7 +104,7 @@ function makeFinding(file: string, severity: Severity, confidence: Finding["conf
 function nearestPackageDir(from: string, limit: string): string | undefined {
   let dir = from;
   for (let depth = 0; depth < 10; depth++) {
-    if (fs.existsSync(path.join(dir, "package.json"))) return dir;
+    if (exists(path.join(dir, "package.json"))) return dir;
     if (dir === limit) break;
     const parent = path.dirname(dir);
     if (parent === dir) break;

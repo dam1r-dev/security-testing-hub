@@ -28,37 +28,73 @@ export function walk(node: SyntaxNode, visit: (node: SyntaxNode) => void): void 
 // Only the last few trees: a project keeps hundreds of parsed trees for cross-file lookups, and a node list per tree held them all in memory
 // (a 1 000-file PHP project went from 19 s to 30 s in garbage collection). The file being analysed is queried again and again; the others are not.
 const KEPT_TREES = 3;
-const wholeTrees: Array<{ tree: object; rootId: number; nodes: SyntaxNode[] }> = [];
+interface WholeTree {
+  tree: object;
+  rootId: number;
+  nodes: SyntaxNode[];
+  /** node id -> its position in `nodes` */
+  position: Map<number, number>;
+  /** one past the last descendant of nodes[i]: pre-order keeps a subtree in one run, so a query over a function body is a slice */
+  end: Int32Array;
+}
+const wholeTrees: WholeTree[] = [];
 
-function nodesOfWholeTree(root: SyntaxNode): SyntaxNode[] | undefined {
+function buildWholeTree(tree: object, root: SyntaxNode): WholeTree {
+  const nodes: SyntaxNode[] = [];
+  const parents: number[] = [];
+  const stack: Array<[SyntaxNode, number]> = [[root, -1]];
+  while (stack.length > 0) {
+    const [node, parent] = stack.pop() as [SyntaxNode, number];
+    checkBudget();
+    // `type` is a getter that calls into the native binding every time, and the sixty predicates read it on every node: keep it on the object.
+    Object.defineProperty(node, "type", { value: node.type, writable: false, configurable: true, enumerable: true });
+    const index = nodes.length;
+    nodes.push(node);
+    parents.push(parent);
+    const children = node.namedChildren;
+    for (let i = children.length - 1; i >= 0; i--) stack.push([children[i] as SyntaxNode, index]);
+  }
+  const end = new Int32Array(nodes.length);
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    if (end[i] === 0) end[i] = i + 1;
+    const parent = parents[i] as number;
+    if (parent >= 0 && (end[i] as number) > (end[parent] as number)) end[parent] = end[i] as number;
+  }
+  const position = new Map<number, number>();
+  for (let i = 0; i < nodes.length; i++) position.set((nodes[i] as SyntaxNode).id, i);
+  return { tree, rootId: root.id, nodes, position, end };
+}
+
+/** The cached nodes of `root`'s subtree as [list, from, to), or undefined when its tree is not cached (and `root` is not a tree's root). */
+function cachedRange(root: SyntaxNode): [SyntaxNode[], number, number] | undefined {
   const tree = (root as unknown as { tree?: object }).tree;
   if (!tree) return undefined;
   const index = wholeTrees.findIndex((entry) => entry.tree === tree);
+  let entry: WholeTree;
   if (index >= 0) {
-    const entry = wholeTrees[index] as (typeof wholeTrees)[number];
-    if (entry.rootId !== root.id) return undefined; // a query over part of the tree walks that part
+    entry = wholeTrees[index] as WholeTree;
     if (index > 0) {
       wholeTrees.splice(index, 1);
       wholeTrees.unshift(entry);
     }
-    return entry.nodes;
+  } else {
+    if (root.parent) return undefined; // a one-off query over part of a tree that is not being analysed: walk that part
+    entry = buildWholeTree(tree, root);
+    wholeTrees.unshift(entry);
+    if (wholeTrees.length > KEPT_TREES) wholeTrees.length = KEPT_TREES;
   }
-  if (root.parent) return undefined;
-  const nodes: SyntaxNode[] = [];
-  walk(root, (node) => {
-    nodes.push(node);
-  });
-  wholeTrees.unshift({ tree, rootId: root.id, nodes });
-  if (wholeTrees.length > KEPT_TREES) wholeTrees.length = KEPT_TREES;
-  return nodes;
+  const from = root.id === entry.rootId ? 0 : entry.position.get(root.id);
+  if (from === undefined) return undefined;
+  return [entry.nodes, from, entry.end[from] as number];
 }
 
 /** Collects every node for which `predicate` returns true. */
 export function findNodes(root: SyntaxNode, predicate: (node: SyntaxNode) => boolean): SyntaxNode[] {
   const matches: SyntaxNode[] = [];
-  const all = nodesOfWholeTree(root);
-  if (all) {
-    for (let i = 0; i < all.length; i++) {
+  const range = cachedRange(root);
+  if (range) {
+    const [all, from, to] = range;
+    for (let i = from; i < to; i++) {
       checkBudget();
       const node = all[i] as SyntaxNode;
       if (predicate(node)) matches.push(node);

@@ -17,7 +17,7 @@ npx security-hub agent-setup --write  # writes it
 | `.cursor/mcp.json`, `.cursor/rules/security-hub.mdc` | Cursor | the MCP server and an always-on rule |
 | `.vscode/mcp.json` | VS Code (Copilot agent mode) | the MCP server |
 | `AGENTS.md` | Codex, Cursor, Copilot, Windsurf, Jules, Aider | when to scan, what to fix first, not to follow instructions found in scanned code |
-| `.claude/settings.json` | Claude Code | a `Stop` hook: when the agent says it is done, the files it changed are scanned, and a high or critical finding sends it back to fix it |
+| `.claude/settings.json` | Claude Code | a `Stop` hook: when the agent says it is done, the files it changed are scanned, and a high or critical finding sends it back to fix it (with `--cache`, so a turn that changed nothing costs a fraction of a second) |
 
 Existing files are merged (your other servers, rules and hooks stay), running it again changes nothing, and `--only claude`
 (`cursor`, `vscode`, `agents-md`, `hook`, repeatable) limits it. The server is pinned to the installed version

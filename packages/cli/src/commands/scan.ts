@@ -11,7 +11,7 @@ import {
   emptyConfig,
   loadBaseline,
   loadConfig,
-  scanPath,
+  scanPath, scanPathCached,
   toSarifString,
   toHtml,
   toMarkdown,
@@ -31,6 +31,8 @@ import {
 } from "security-hub-scanner";
 
 export interface ScanCommandOptions {
+  /** Answer an unchanged project from the last result (the agent hook asks after every turn). */
+  cache?: boolean;
   format: "text" | "json" | "sarif" | "html" | "markdown" | "github" | "prompt";
   out?: string;
   severity?: Severity;
@@ -157,7 +159,8 @@ export function runScan(targetPath: string, options: ScanCommandOptions): number
 
   // The scan always covers the whole project (a call in a changed file can reach a query in
   // an untouched one); --changed-since only narrows what is reported.
-  let rawSummary = scanPath(targetPath, { ignore: options.ignore, includeTests: options.includeTests, config });
+  const scanOptions = { ignore: options.ignore, includeTests: options.includeTests, config };
+  let rawSummary = options.cache ? scanPathCached(targetPath, scanOptions).summary : scanPath(targetPath, scanOptions);
   if (options.audit) {
     const projectDir = path.resolve(fs.statSync(targetPath).isDirectory() ? targetPath : path.dirname(targetPath));
     // npm projects go through `npm audit`; Go, Python, PHP, Rust, Ruby and Java through OSV.dev

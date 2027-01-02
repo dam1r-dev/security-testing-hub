@@ -53,6 +53,7 @@ export function run(argv: string[]): void {
     .option("--baseline <file>", "hide the findings listed in this baseline file (default: .security-hub-baseline.json in the project, when there is one)")
     .option("--no-baseline", "report existing findings too, even if the project has a baseline")
     .option("--prompts", "with --format json: add the \"fix with AI\" prompt to every finding")
+    .option("--cache", "reuse the last result when no file in the project has changed (kept in the temp folder; for hooks that scan after every edit)")
     .action((targetPath: string, opts) => {
       const format = opts.format;
       if (!["text", "json", "sarif", "html", "markdown", "github", "prompt"].includes(format)) {
@@ -82,6 +83,7 @@ export function run(argv: string[]): void {
         config: opts.config,
         baseline: opts.baseline,
         prompts: opts.prompts ? true : undefined,
+        cache: opts.cache ? true : undefined,
       });
       process.exitCode = exitCode;
     });

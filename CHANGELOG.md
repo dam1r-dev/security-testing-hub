@@ -4,6 +4,12 @@ Both packages (`security-hub-scanner`, `security-hub`) are released together at 
 
 ## 0.12.0 - 2027-01-02
 
+- Faster: about twice as fast on big projects (a 2,244-file monorepo: 41 s → 21 s, same findings). Node types are read from the
+  native parser once per node instead of once per rule, queries over a function body reuse the file's node list, and file-existence
+  checks are remembered for the scan.
+- `scan --cache`: an unchanged project is answered from the last result (0.3 s instead of 22 s on the same monorepo). The key covers
+  every file's path, size and modification time, the options and the scanner version; any change scans again. The Claude Code hook
+  from `agent-setup` and the MCP server use it.
 - App wiring checks (under existing rule ids): public Supabase buckets with private-sounding names, OAuth logins without `state`,
   Apollo `csrfPrevention: false`, the Next.js image optimizer open to every host, and GraphQL mutations that skip the caller check
   their sibling mutations make.
