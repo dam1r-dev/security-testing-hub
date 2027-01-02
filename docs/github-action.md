@@ -108,3 +108,11 @@ leak them. The action never executes the code it scans, but the risk of that tri
   tries to fetch the base branch itself).
 - *No comment appears* — add `pull-requests: write` under `permissions`, or the PR comes from a fork.
 - *Everything is reported, not just my change* — the event isn't a pull request, or `changed-only` is off.
+
+## One-click fixes in the review
+
+On pull requests the action also posts a review whose comments carry GitHub `suggestion` blocks for the findings `security-hub fix`
+can repair on its own (SQL values moved into bound parameters, a missing JWT expiry, a wildcard CORS origin, escaping, open
+redirects). The author clicks **Commit suggestion** to apply one. Only lines the pull request adds get a suggestion, edits that move
+a secret into `.env` are left out (a suggestion cannot create that file), at most 20 are posted per run, and a suggestion already
+posted on the same line is not posted again. Needs `pull-requests: write`; turn it off with `suggestions: false`.

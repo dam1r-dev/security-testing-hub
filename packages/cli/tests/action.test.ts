@@ -12,7 +12,7 @@ const scanner = require("security-hub-scanner");
 interface Call {
   method: string;
   url: string;
-  body?: { body: string };
+  body?: { body: string; commit_id?: string; comments?: Array<Record<string, unknown>> };
 }
 
 const VULNERABLE = (name: string) => `app.get("/${name}", (req, res) => { db.query("SELECT " + req.query.${name}); });\n`;
@@ -217,6 +217,66 @@ describe("GitHub Action orchestrator (action/run.js)", () => {
     git("commit", "-q", "-m", "another");
     await exec(baseEnv(push));
     expect(outputs()).toMatchObject({ findings: "1", failed: "true" });
+  });
+
+  describe("one-click fix suggestions", () => {
+    const PG = [
+      'const { Pool } = require("pg");',
+      "const db = new Pool();",
+      'app.get("/u/:id", async (req, res) => {',
+      "  const rows = await db.query(`SELECT * FROM users WHERE id = ${req.params.id}`);",
+      "  res.json(rows);",
+      "});",
+      "",
+    ].join("\n");
+
+    beforeEach(() => {
+      write("package.json", '{ "dependencies": { "pg": "8.0.0" } }\n');
+      write("src/users.js", PG);
+      git("add", "-A");
+      git("commit", "-q", "-m", "users route");
+    });
+
+    it("posts a review with a suggestion on the line the pull request adds", async () => {
+      await exec(baseEnv());
+      const review = calls.find((c) => c.url.endsWith("/pulls/7/reviews"));
+      expect(review?.method).toBe("POST");
+      expect(review?.body?.commit_id).toBe("abc123");
+      expect(review?.body?.comments).toEqual(expect.arrayContaining([
+        expect.objectContaining({ path: "src/users.js", line: 4, side: "RIGHT", body: expect.stringContaining("```suggestion\n  const rows = await db.query(`SELECT * FROM users WHERE id = $1`, [req.params.id]);\n```") }),
+      ]));
+      expect(logs).toContain("Posted 2 fix suggestion(s) on the pull request.");
+    });
+
+    it("does not post the same suggestion twice, and can be turned off", async () => {
+      await exec(baseEnv());
+      const posted = calls.find((c) => c.url.endsWith("/pulls/7/reviews"))?.body?.comments ?? [];
+      calls = [];
+      const again = async (url: string, init: { method: string; body?: string }) => {
+        calls.push({ method: init.method, url, body: init.body ? JSON.parse(init.body) : undefined });
+        const existing = url.includes("/pulls/7/comments") ? posted.map((p, i) => ({ ...p, id: i, body: String(p.body ?? ""), user: { type: "Bot" } })) : [];
+        return { ok: true, status: 200, json: async () => (init.method === "GET" ? existing : { id: 1 }) };
+      };
+      await exec(baseEnv(), again);
+      expect(calls.some((c) => c.url.endsWith("/reviews"))).toBe(false);
+      calls = [];
+      await exec(baseEnv({ INPUT_SUGGESTIONS: "false" }));
+      expect(calls.some((c) => c.url.includes("/pulls/"))).toBe(false);
+    });
+
+    it("suggests nothing for lines the pull request did not add", async () => {
+      git("checkout", "-q", "main");
+      write("package.json", '{ "dependencies": { "pg": "8.0.0" } }\n');
+      write("src/users.js", PG);
+      git("add", "-A");
+      git("commit", "-q", "-m", "on main already");
+      git("update-ref", "refs/remotes/origin/main", "main");
+      git("checkout", "-q", "feature");
+      git("merge", "-q", "--no-edit", "-X", "theirs", "main");
+      await exec(baseEnv({ INPUT_CHANGED_ONLY: "false" }));
+      const comments = calls.find((c) => c.url.endsWith("/reviews"))?.body?.comments ?? [];
+      expect(comments.map((c) => c.path)).toEqual(["src/new.js"]); // users.js came from main: not this pull request's lines
+    });
   });
 
   describe("suppressions a pull request adds", () => {
