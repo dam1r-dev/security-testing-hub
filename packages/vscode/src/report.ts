@@ -99,3 +99,30 @@ export function splitCommand(command: string): string[] {
   for (let m = pattern.exec(command); m !== null; m = pattern.exec(command)) parts.push(m[1] ?? m[2] ?? (m[3] as string));
   return parts;
 }
+
+/** The scanner version this extension is built for: the default command pins it (an unpinned `npx` runs whatever is newest). */
+export const SCANNER_VERSION = "0.12.0";
+export const DEFAULT_COMMAND = `npx --yes security-hub@${SCANNER_VERSION}`;
+
+/** Files whose change can change a finding: every language and config file the scanner reads. */
+export const SCANNED_FILE =
+  /\.(?:[cm]?[jt]sx?|vue|svelte|py|php|go|java|sql|rules|ya?ml|json|toml|mdc?|env[\w.]*)$|(?:^|[\\/])(?:Dockerfile[\w.-]*|Containerfile|\.cursorrules|\.windsurfrules|\.clinerules|requirements[\w.-]*\.txt|go\.mod|pom\.xml)$/i;
+
+/** The line comment of a file's language, for `security-hub-ignore`. */
+export function commentPrefix(fileName: string): string | undefined {
+  const base = path.basename(fileName);
+  if (/\.(?:[cm]?[jt]sx?|go|java|php|rules|kt|scala|cs|rs|swift)$/i.test(base)) return "//";
+  if (/\.(?:py|ya?ml|toml|sh|rb)$/i.test(base) || /^(?:Dockerfile|Containerfile)/i.test(base) || /^requirements[\w.-]*\.txt$/i.test(base)) return "#";
+  if (/\.sql$/i.test(base)) return "--";
+  return undefined;
+}
+
+/** The comment that silences one finding, indented like the line it goes above. */
+export function ignoreComment(fileName: string, rule: string, lineText: string, reason = "reviewed: explain why this is safe"): string | undefined {
+  const prefix = commentPrefix(fileName);
+  if (!prefix) return undefined;
+  const indent = /^\s*/.exec(lineText)?.[0] ?? "";
+  return `${indent}${prefix} security-hub-ignore ${rule} -- ${reason}\n`;
+}
+
+export const RULES_URL = "https://github.com/dam1r-dev/security-testing-hub/blob/main/docs/rules.md";

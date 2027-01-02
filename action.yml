@@ -29,6 +29,12 @@ inputs:
       On pull requests, post (and keep updating) one summary comment. Needs `pull-requests: write`
       permission; skipped with a warning when the token is read-only (pull requests from forks).
     default: "true"
+  suggestions:
+    description: >-
+      On pull requests, post one-click fixes ("Commit suggestion") as review comments for the findings
+      `security-hub fix` can repair on lines the pull request adds (SQL parameters, JWT expiry, CORS origins,
+      escaping, redirects). Needs `pull-requests: write`. Set to false to turn them off.
+    default: "true"
   mascot:
     description: "Show Armo, the project mascot, in the pull request comment and the job summary (the picture is loaded from the project website). Set to false to leave it out."
     default: "true"
@@ -78,6 +84,7 @@ runs:
         INPUT_SEVERITY: ${{ inputs.severity }}
         INPUT_CHANGED_ONLY: ${{ inputs.changed-only }}
         INPUT_COMMENT: ${{ inputs.comment }}
+        INPUT_SUGGESTIONS: ${{ inputs.suggestions }}
         INPUT_MASCOT: ${{ inputs.mascot }}
         INPUT_BASELINE: ${{ inputs.baseline }}
         INPUT_SARIF: ${{ inputs.sarif }}

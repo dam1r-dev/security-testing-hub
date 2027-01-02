@@ -31,7 +31,19 @@ response bodies, `exec()` with interpolated input) because that's what's
 common in training data. This tool is a fast, local pre-commit/CI check
 tuned for exactly the patterns that show up in "vibe-coded" web apps.
 
-## What it detects (44 rules)
+## Inside your AI agent (MCP)
+
+`npx security-hub agent-setup --write` connects the scanner to Claude Code, Cursor and VS Code as an MCP server, adds
+instructions to `AGENTS.md`, and installs a Claude Code hook that stops the agent from finishing while a high or critical
+finding is left in the files it changed. The agent then scans, fixes and scans again on its own. See [docs/mcp.md](docs/mcp.md).
+
+## Check the deployed site
+
+`npx security-hub probe https://my-app.vercel.app --i-own-this` looks at the running site as a stranger would: keys in the
+JavaScript bundles, Supabase tables the public key can read, open Firebase data, exposed `.env` / `.git` / source maps, CORS and
+headers. GET requests only, nothing printed from your database. See [docs/probe.md](docs/probe.md).
+
+## What it detects (45 rules)
 
 | Vulnerability | CWE | Analyzer |
 |---|---|---|
@@ -51,6 +63,7 @@ tuned for exactly the patterns that show up in "vibe-coded" web apps.
 | Tool gives the model too much power (LLM06) | [OWASP LLM06](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/) | AI SDK `tool()`, MCP `server.tool()`, LangChain / FastMCP / OpenAI Agents tools that run a shell, SQL, a file read or a fetch with the model's arguments |
 | Unsafe AI agent configuration | [CWE-1427](https://cwe.mitre.org/data/definitions/1427.html) | hidden Unicode in `AGENTS.md` / `.cursorrules` / `CLAUDE.md` (rules file backdoor), injected instructions, unpinned `npx -y` MCP servers, secrets in `.mcp.json`, `chat.tools.autoApprove`; bidi overrides in code (Trojan Source) |
 | Suspicious dependency (`--audit`) | [CWE-1357](https://cwe.mitre.org/data/definitions/1357.html) | a dependency npm / PyPI does not know (a name an AI invented: slopsquatting), one letter off a popular package, or almost never downloaded |
+| Price set by the client | [CWE-602](https://cwe.mitre.org/data/definitions/602.html) | `stripe.paymentIntents.create({ amount: req.body.amount })`, `unit_amount` from the request in a Checkout Session, PayPal `amount.value` (JS and Python; a Stripe Price id or `price * quantity` is fine) |
 | Insecure Role Assignment | [CWE-639](https://cwe.mitre.org/data/definitions/639.html) | pattern match (role/admin field read from client input) |
 | Insecure File Upload | [CWE-434](https://cwe.mitre.org/data/definitions/434.html) | pattern match (upload filter trusts Content-Type only) |
 | Username Enumeration | [CWE-203](https://cwe.mitre.org/data/definitions/203.html) | pattern match (distinct login error messages) |
@@ -365,7 +378,7 @@ This is a v1 MVP, built to a **realistic** plan (see
 [docs/dev-plan.md](docs/dev-plan.md)) rather than an idealized one:
 
 - **JavaScript / TypeScript, Python, PHP, Go and Java.** Python, PHP, Go and Java are newer and
-  less measured (see docs/validation.md). Go (0.10.0) and Java (0.11.0) are the youngest: checked on 15 and 11 real projects, no stored XSS or
+  less measured (see docs/validation.md). Go (0.10.0), Java (0.11.0) and the language-model / AI agent rules (0.12.0) are the youngest: checked on 15 and 11 real projects, no stored XSS or
   field-to-field flows yet, JSP / Thymeleaf templates are not read, and calls through interfaces with several implementations are not followed.
 - **Taint follows calls, not return values.** Request data is tracked through
   local variables, destructuring and template strings, and **into** the

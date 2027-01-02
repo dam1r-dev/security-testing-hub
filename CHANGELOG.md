@@ -2,8 +2,28 @@
 
 Both packages (`security-hub-scanner`, `security-hub`) are released together at the same version.
 
-## Unreleased
+## 0.12.0 - 2027-01-02
 
+- Faster: about twice as fast on big projects (a 2,244-file monorepo: 41 s → 21 s, same findings). Node types are read from the
+  native parser once per node instead of once per rule, queries over a function body reuse the file's node list, and file-existence
+  checks are remembered for the scan.
+- `scan --cache`: an unchanged project is answered from the last result (0.3 s instead of 22 s on the same monorepo). The key covers
+  every file's path, size and modification time, the options and the scanner version; any change scans again. The Claude Code hook
+  from `agent-setup` and the MCP server use it.
+- App wiring checks (under existing rule ids): public Supabase buckets with private-sounding names, OAuth logins without `state`,
+  Apollo `csrfPrevention: false`, the Next.js image optimizer open to every host, and GraphQL mutations that skip the caller check
+  their sibling mutations make.
+- GitHub Action: one-click fixes. On pull requests, the findings `security-hub fix` can repair on added lines get a review comment with a
+  `suggestion` block ("Commit suggestion"). New input `suggestions` (default true).
+- New rule `price-tampering` (45 in all): the amount a Stripe / PayPal payment charges comes from the request (JS and Python).
+- `security-hub probe <url> --i-own-this`: checks the deployed site from the outside: keys in the JavaScript bundles, Supabase tables the public
+  anon key can read (column names only, never values), open Firebase databases and buckets, exposed `.env` / `.git` / source maps, CORS
+  with credentials, headers and cookie flags. GET only, at most 80 requests. See docs/probe.md.
+- `security-hub mcp`: an MCP server (stdio, no extra dependencies) with `scan`, `fix_prompt`, `explain_rule`, `list_rules` and
+  `audit_dependencies`, limited to the project folder, with invisible Unicode stripped from everything it quotes.
+  `security-hub agent-setup` adds it to Claude Code, Cursor and VS Code (pinned), writes agent instructions to `AGENTS.md` and a
+  Cursor rule, and a Claude Code Stop hook that sends the agent back while high / critical findings remain. See docs/mcp.md.
+- `--changed-since` also counts edits not committed yet and new untracked files.
 - Five new rules (44 in all) for applications built on language models and for AI coding agents, after the OWASP Top 10 for LLM
   Applications (2026) and this year's attacks on agents: `prompt-injection` (request input in the system prompt; high when the model
   has tools), `insecure-llm-output` (the model's answer run as code, a shell command or SQL, used as a path, or put into a chat UI as

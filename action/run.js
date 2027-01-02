@@ -84,6 +84,7 @@ function suppressionChanges(baseRef, deps) {
   const diff = deps.exec("git", ["diff", "--unified=0", "--no-color", "--no-ext-diff", "--no-renames", `${baseRef}...HEAD`]);
   const comments = [];
   const files = new Set();
+  const added = new Map(); // file -> lines the pull request adds (the only lines a review suggestion may replace)
   let file;
   let line = 0;
   for (const text of diff.split("\n")) {
@@ -108,12 +109,83 @@ function suppressionChanges(baseRef, deps) {
     if (!file) continue;
     if (SUPPRESSION_FILES.has(path.posix.basename(file))) files.add(file);
     if (text.startsWith("+")) {
+      if (!added.has(file)) added.set(file, new Set());
+      added.get(file).add(line);
       const directive = IGNORE_DIRECTIVE.exec(text.slice(1));
       if (directive) comments.push({ file, line, text: directive[0].trim().slice(0, 120) });
       line += 1;
     }
   }
-  return { comments, files: [...files].sort() };
+  return { comments, files: [...files].sort(), added };
+}
+
+const SUGGESTION_MARKER = "<!-- security-hub:suggestion -->";
+const MAX_SUGGESTIONS = 20;
+
+/**
+ * Review comments with a `suggestion` block for the findings `security-hub fix` can repair, on lines the pull request adds:
+ * the author applies each with one click ("Commit suggestion"). Edits that move a secret are left out (they also write
+ * .env, which a suggestion cannot), and so is anything outside the added lines.
+ */
+function reviewSuggestions(scanner, summary, workspace, top, added) {
+  if (typeof scanner.planFixes !== "function" || !added || added.size === 0) return [];
+  let plan;
+  try {
+    plan = scanner.planFixes(summary, workspace);
+  } catch {
+    return [];
+  }
+  const suggestions = [];
+  for (const edit of plan.edits) {
+    if (suggestions.length >= MAX_SUGGESTIONS) break;
+    if (edit.secret) continue;
+    const original = plan.originals[edit.file];
+    if (typeof original !== "string") continue;
+    const relative = path.relative(top, realpath(edit.file)).split(path.sep).join("/");
+    const lines = added.get(relative);
+    if (!lines) continue;
+    const lineStart = original.lastIndexOf("\n", edit.start - 1) + 1;
+    const endIndex = original.indexOf("\n", Math.max(edit.start, edit.end - 1));
+    const lineEnd = endIndex < 0 ? original.length : endIndex;
+    const first = original.slice(0, lineStart).split("\n").length;
+    const last = first + original.slice(lineStart, lineEnd).split("\n").length - 1;
+    let allAdded = true;
+    for (let n = first; n <= last; n++) if (!lines.has(n)) allAdded = false;
+    if (!allAdded) continue;
+    const replacement = original.slice(lineStart, edit.start) + edit.text + original.slice(edit.end, lineEnd);
+    if (replacement.includes("```")) continue; // would end the suggestion block early
+    const comment = {
+      path: relative,
+      line: last,
+      side: "RIGHT",
+      body: `${SUGGESTION_MARKER}\n**Security Testing Hub:** ${edit.note}\n\n\`\`\`suggestion\n${replacement}\n\`\`\``,
+    };
+    if (first !== last) {
+      comment.start_line = first;
+      comment.start_side = "RIGHT";
+    }
+    suggestions.push(comment);
+  }
+  return suggestions;
+}
+
+/** Posts the suggestions as one review, skipping the ones an earlier run of this action already posted on the same line. */
+async function postSuggestions(deps, env, repo, number, sha, suggestions) {
+  if (suggestions.length === 0) return 0;
+  const base = `${env.GITHUB_API_URL || "https://api.github.com"}/repos/${repo}/pulls/${number}`;
+  const existing = await api(deps, env, "GET", `${base}/comments?per_page=100`);
+  const posted = new Set(
+    existing.filter((c) => typeof c.body === "string" && c.body.includes(SUGGESTION_MARKER) && c.user && c.user.type === "Bot").map((c) => `${c.path}:${c.line}:${c.body}`),
+  );
+  const fresh = suggestions.filter((s) => !posted.has(`${s.path}:${s.line}:${s.body}`));
+  if (fresh.length === 0) return 0;
+  await api(deps, env, "POST", `${base}/reviews`, {
+    commit_id: sha,
+    event: "COMMENT",
+    body: `${SUGGESTION_MARKER}\nSecurity Testing Hub can fix ${fresh.length} finding(s) in this pull request: each comment below has a suggestion you can commit with one click. Check the change before you commit it.`,
+    comments: fresh,
+  });
+  return fresh.length;
 }
 
 /** The baseline as it is on the base branch: entries a pull request adds must not hide that pull request's own findings. */
@@ -319,6 +391,22 @@ async function run(env, overrides = {}) {
     }
   }
 
+  // 4b. One-click fixes as review suggestions, on the lines the pull request adds.
+  if (isPullRequest && parseBool(env.INPUT_SUGGESTIONS, true) && env.INPUT_GITHUB_TOKEN && env.GITHUB_REPOSITORY && suppressions.added) {
+    try {
+      let top = workspace;
+      try {
+        top = realpath(inWorkspace.exec("git", ["rev-parse", "--show-toplevel"]).trim());
+      } catch {
+        // not a git checkout
+      }
+      const count = await postSuggestions(deps, env, env.GITHUB_REPOSITORY, event.pull_request.number, sha, reviewSuggestions(scanner, summary, workspace, top, suppressions.added));
+      if (count > 0) deps.log(`Posted ${count} fix suggestion(s) on the pull request.`);
+    } catch (err) {
+      deps.log(`::warning::Could not post fix suggestions (${firstLine(err)}).`);
+    }
+  }
+
   // 5. SARIF for GitHub code scanning (uploaded by a later step of action.yml).
   let sarifFile = "";
   if (parseBool(env.INPUT_SARIF, false)) {
@@ -338,7 +426,7 @@ async function run(env, overrides = {}) {
   return { outputs, summary, markdown };
 }
 
-module.exports = { run, parseList, parseBool, parseSeverity, suppressionChanges, VERSION_PATTERN };
+module.exports = { reviewSuggestions, run, parseList, parseBool, parseSeverity, suppressionChanges, VERSION_PATTERN };
 
 if (require.main === module) {
   run(process.env).catch((err) => {

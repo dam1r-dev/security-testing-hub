@@ -156,6 +156,10 @@ const HOW_TO_FIX: Record<VulnerabilityType, string> = {
   "suspicious-dependency":
     "Check the package name on npmjs.com / pypi.org before installing: AI assistants invent package names, and attackers register them. Remove a package that " +
     "does not exist or that you did not mean (one letter off a popular name), and prefer packages with a real repository and a download history.",
+  "price-tampering":
+    "Never take the amount from the request. Accept a product id (or a Stripe Price id from an allowlist) and a quantity, look the price up " +
+    "on the server in your database or in Stripe, compute the total there, and check the quantity is a positive whole number within a limit. " +
+    "Confirm the amount again in the webhook before fulfilling the order.",
   "missing-security-headers":
     "Add the standard security headers once, in one place. Express: app.use(helmet()) (npm install helmet). Flask: Talisman(app) from flask-talisman. FastAPI: a middleware " +
     "that sets Content-Security-Policy, X-Content-Type-Options: nosniff, X-Frame-Options: DENY and Strict-Transport-Security. Start the CSP in report-only mode if the app uses inline scripts, then tighten it.",
@@ -387,4 +391,9 @@ export function fenced(content: string): string {
   const longest = Math.max(0, ...[...content.matchAll(/`+/g)].map((m) => m[0].length));
   const fence = "`".repeat(Math.max(3, longest + 1));
   return `${fence}text\n${content}\n${fence}`;
+}
+
+/** How to fix findings of a rule, in general terms (the per-language advice is added per finding by fixPromptFor). */
+export function howToFix(ruleId: VulnerabilityType): string | undefined {
+  return HOW_TO_FIX[ruleId];
 }

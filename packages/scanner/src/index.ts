@@ -1,3 +1,4 @@
+import { clearFsCache } from "./fs-cache";
 import * as fs from "fs";
 import * as path from "path";
 import { BudgetExceeded, FILE_BUDGET_MS, startBudget } from "./budget";
@@ -37,6 +38,8 @@ import { PhpAnalyzer } from "./php/analyzer";
 import { GoAnalyzer } from "./go/analyzer";
 import { JavaAnalyzer } from "./java/analyzer";
 import { LlmAnalyzer } from "./analyzers/llm";
+import { PriceTamperingAnalyzer } from "./analyzers/price-tampering";
+import { AppSecurityAnalyzer } from "./analyzers/app-security";
 import { InsecureCorsAnalyzer } from "./analyzers/cors";
 import { InsecureJwtAnalyzer } from "./analyzers/jwt";
 import { MissingRateLimitAnalyzer } from "./analyzers/rate-limit";
@@ -51,19 +54,20 @@ import { ProjectContext } from "./taint/project";
 import { Coverage, Finding, ScanResult, ScanSummary } from "./types";
 
 export * from "./types";
-export { toSarif, toSarifString, SarifOptions } from "./output/sarif";
+export { toSarif, toSarifString, SarifOptions, ruleInfo } from "./output/sarif";
 export { computeScore, coverageNotes, SecurityScore, ScoreColor } from "./output/score";
 export { toHtml } from "./output/html";
 export { MASCOT_NAME, MASCOT_IMAGE_BASE, mascotDataUri, mascotImageUrl, mascotSay, mascotAlt } from "./output/mascot";
 export { toMarkdown, MARKDOWN_MARKER, MarkdownOptions } from "./output/markdown";
 export { toGithubAnnotations, annotationFor } from "./output/github";
-export { fixPromptFor, toFixPrompt, fenced, FixPromptOptions } from "./output/fix-prompt";
+export { fixPromptFor, toFixPrompt, fenced, FixPromptOptions, howToFix } from "./output/fix-prompt";
 export { filterSummary, FilterOptions, SEVERITY_RANK } from "./filter";
 export { changedFiles } from "./changed";
 export { GIT_HARDENING_ARGS, gitEnvironment } from "./git-safe";
 export { parseFile, parseSource, languageForExtension } from "./parsers/ast-parser";
 export { ProjectContext } from "./taint/project";
 export { RULE_IDS } from "./suppress";
+export { findKnownSecrets, redact, KnownSecretMatch } from "./secrets/detect";
 export { CONFIG_FILE_NAME, ConfigError, HubConfig, emptyConfig, loadConfig, parseConfig } from "./config";
 export { BASELINE_FILE_NAME, Baseline, BaselineError, applyBaseline, createBaseline, loadBaseline, parseBaseline, serializeBaseline } from "./baseline";
 export { planFixes, renderPlan, applyPlan, FIXABLE_RULES, FixPlan, FixOptions, ApplyOptions } from "./fix/plan";
@@ -182,6 +186,8 @@ export function defaultAnalyzers(): Analyzer[] {
     new GoAnalyzer(),
     new JavaAnalyzer(),
     new LlmAnalyzer(),
+    new PriceTamperingAnalyzer(),
+    new AppSecurityAnalyzer(),
   ];
 }
 
@@ -333,6 +339,7 @@ function readIgnoreFile(rootDir: string): string[] {
 export function scanPath(targetPath: string, options: ScanOptions = {}): ScanSummary {
   const analyzers = options.analyzers ?? defaultAnalyzers();
   forgetTemplates(); // templates are read by the Python and PHP rules: a new scan reads them again
+  clearFsCache(); // file-existence memo from an earlier scan
   const start = Date.now();
   const stat = fs.statSync(targetPath);
   const config = options.config === false ? emptyConfig() : (options.config ?? loadConfig(stat.isDirectory() ? targetPath : path.dirname(targetPath)).config);
@@ -423,3 +430,5 @@ export function scanPath(targetPath: string, options: ScanOptions = {}): ScanSum
     ...(disabledCount > 0 ? { disabledCount } : {}),
   };
 }
+
+export { scanPathCached, CachedScan } from "./scan-cache";

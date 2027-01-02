@@ -62,6 +62,25 @@ function isSignedInOnly(expr: string | undefined): boolean {
   return /^(auth\.uidisnotnull|auth\.role=.authenticated.|auth\.jwtisnotnull)$/.test(e);
 }
 
+// avatars, images, public assets: fine to be public; these are not.
+const SENSITIVE_BUCKET = /invoice|receipt|document|docs\b|private|secret|passport|identity|\bids?\b|kyc|contract|medical|health|payslip|statement|tax|resume|cv\b|backup|export|attachment|upload|user[-_]?files|personal/i;
+
+/** Bucket ids created public: `insert into storage.buckets (id, name, public) values ('x', 'x', true)` (one or several rows). */
+export function publicBucketsIn(statement: string): Array<{ id: string }> {
+  const m = /^insert\s+into\s+storage\.buckets\s*\(([^)]*)\)\s*values\s*([\s\S]*)$/i.exec(statement.trim());
+  if (!m) return [];
+  const columns = (m[1] as string).split(",").map((c) => c.trim().replace(/"/g, "").toLowerCase());
+  const idAt = columns.indexOf("id") >= 0 ? columns.indexOf("id") : columns.indexOf("name");
+  const publicAt = columns.indexOf("public");
+  if (idAt < 0 || publicAt < 0) return [];
+  const found: Array<{ id: string }> = [];
+  for (const row of (m[2] as string).matchAll(/\(([^()]*)\)/g)) {
+    const values = (row[1] as string).split(",").map((v) => v.trim());
+    if (/^true$/i.test(values[publicAt] ?? "")) found.push({ id: (values[idAt] ?? "").replace(/^'|'$/g, "") });
+  }
+  return found;
+}
+
 const referencesUserMetadata = (expr: string | undefined): boolean => !!expr && /user_metadata|raw_user_meta_data/i.test(expr);
 
 export function analyzeSupabaseSql(files: SqlFile[], options: SupabaseSqlOptions = {}): Map<string, Finding[]> {
@@ -72,6 +91,7 @@ export function analyzeSupabaseSql(files: SqlFile[], options: SupabaseSqlOptions
   const functions: Array<{ name: QualifiedName; file: string; line: number }> = [];
   const revokedViews = new Set<string>();
   let autoRls = false;
+  const publicBuckets: Array<{ id: string; file: string; line: number; snippet: string }> = [];
   let restrictAll = false;
 
   const ordered = [...files].sort((a, b) => a.file.localeCompare(b.file));
@@ -79,6 +99,9 @@ export function analyzeSupabaseSql(files: SqlFile[], options: SupabaseSqlOptions
     for (const statement of splitSql(text)) {
       const s = statement.text;
       const line = statement.line;
+
+      // `insert into storage.buckets (id, name, public) values ('invoices', 'invoices', true)`: every file is readable by its URL
+      for (const bucket of publicBucketsIn(s)) publicBuckets.push({ ...bucket, file, line, snippet: s.split("\n")[0] ?? s });
 
       // `CREATE EVENT TRIGGER ... ensure_rls`: a project that switches RLS on for every new table itself.
       if (/event\s+trigger/i.test(s) && /row\s+level\s+security|rls/i.test(s)) autoRls = true;
@@ -250,6 +273,22 @@ export function analyzeSupabaseSql(files: SqlFile[], options: SupabaseSqlOptions
         table.disabled ? `ALTER TABLE ${q} DISABLE ROW LEVEL SECURITY` : `CREATE TABLE ${q} (...)`,
       );
     }
+  }
+
+  // 1b. Public buckets whose name says they hold private files.
+  for (const bucket of publicBuckets) {
+    if (!SENSITIVE_BUCKET.test(bucket.id)) continue;
+    add(
+      bucket.file,
+      bucket.line,
+      "high",
+      "medium",
+      `Storage bucket "${bucket.id}" is public: every file in it can be downloaded by anyone who has (or guesses) its URL, with no policy checked. ` +
+        "The name suggests private files. Make the bucket private (public = false), keep a storage.objects policy that scopes reads to the owner, " +
+        "and hand out short-lived links with createSignedUrl().",
+      "public bucket",
+      bucket.snippet,
+    );
   }
 
   // 2. Policies that let the wrong people in.

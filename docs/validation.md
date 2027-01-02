@@ -587,7 +587,7 @@ vulnerable apps (java-sec-code, WebGoat, DVJA) and Snyk's java-goof, and real Sp
 - **Parity:** the browser build (WebAssembly) and the native build give identical findings on `examples/vulnerable-java-app` (the web-parity test).
 - **Speed:** the Benchmark (2 770 files) takes 30 s here, halo (1 775 files) 23 s; the other nine projects 0.1-8 s each.
 
-### Round 21 — env-fallback secrets, CI workflows, Dockerfiles, OSV audit (unreleased)
+### Round 21 — env-fallback secrets, CI workflows, Dockerfiles, OSV audit (0.12.0)
 
 Corpus 10: 15 small public projects found by stack (Spring Boot + JWT, Django REST, FastAPI, Flask, Laravel, Node/Next, Go;
 each with a Dockerfile, a compose file or workflows), shallow clones, nothing installed or run. One more did not clone.
@@ -612,7 +612,7 @@ each with a Dockerfile, a compose file or workflows), shallow clones, nothing in
   critical); the three without are honest (no pinned versions, or no lock file). Two critical ones were checked by hand against
   their OSV entries.
 
-### Round 22 — language-model applications and AI agent files (unreleased)
+### Round 22 — language-model applications and AI agent files (0.12.0)
 
 Nine local projects that talk to models or define tools (18 600 files): an open-source agent harness with MCP servers
 (11 258 files), a published MCP memory server (753), a skills collection (6 220), a chess coach on OpenRouter, a voice-clone
@@ -630,6 +630,30 @@ tool, a hackathon app, a teaching site, JumaTime and this repository.
 - **`suspicious-dependency` (live registries):** JumaTime, the MCP server and two corpus-10 projects. One false positive:
   `echarts` is one letter from `recharts`, and both are real. A look-alike is now reported only when the package has fewer than
   5 000 weekly downloads (a squat has no download history). Second run: 0.
+
+### Round 23 — `price-tampering`, `probe`, the MCP server (0.12.0)
+
+- **`price-tampering`:** no payment code in any local corpus, so it is measured by fixtures only (`tests/price-tampering.test.ts`: amounts
+  from the request with and without casts, nested Checkout line items, Python; next to a Stripe Price id, a server price times a quantity
+  and an app function named `createOrder`). Real-world precision is not measured yet.
+- **`probe`:** run against two live sites the owner deploys (a Next.js site on Vercel and a Next.js + Supabase-free league site): 30 and
+  23 requests, 0 findings. Both set security headers, ship no keys and serve no dot-files; the SPA fallback (every path answers with
+  the index page) was not mistaken for an exposed `.env`. The Supabase and Firebase checks are covered by fixtures only.
+- **MCP server:** a real stdio session (initialize, notifications/initialized, tools/call scan) is part of the test suite.
+
+### Round 24 — app wiring checks and `price-tampering` on 19 public repos (0.12.0)
+
+Shallow clones of 19 public projects picked for the code these checks read: Stripe SaaS starters and Stripe samples (7), Supabase
+apps (3), GraphQL servers (graphql-yoga with its examples, prisma-examples, an Apollo boilerplate), and OAuth examples (passport,
+lucia, NextAuth, Flask and Authlib clients), plus documenso. 3,979 files.
+
+- **First pass:** 8 findings. 7 were GraphQL mutations in graphql-yoga's demo servers, which have no users at all (a public counter,
+  a todo list). The mutation check now reports only when a sibling mutation in the same resolver map checks the caller, the
+  "forgot one" pattern. **Second pass:** 1 finding, a true positive: chatbot-ui's `next.config.js` allows images from
+  `hostname: "**"`.
+- **`price-tampering`:** 0 findings. All seven Stripe projects take a price id or look the price up on the server, so there was
+  nothing to find. Recall is measured by fixtures only.
+- **OAuth state, public buckets:** the corpus has no instance of either, so these are also measured by fixtures only.
 
 ## What the scanner still misses (false negatives)
 

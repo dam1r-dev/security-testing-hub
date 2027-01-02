@@ -54,6 +54,7 @@ export const RULE_IDS: readonly VulnerabilityType[] = [
   "llm-excessive-agency",
   "ai-agent-config",
   "suspicious-dependency",
+  "price-tampering",
 ];
 
 // `// security-hub-ignore`, `/* security-hub-ignore */`, `// security-hub-ignore sql-injection, xss -- reason`

@@ -5,6 +5,9 @@ import { runLab } from "./commands/lab";
 import { runUi } from "./commands/ui";
 import { runFix } from "./commands/fix";
 import { runBaseline } from "./commands/baseline";
+import { runMcp } from "./commands/mcp";
+import { runAgentSetup } from "./commands/agent-setup";
+import { runProbe } from "./commands/probe";
 import { RULE_IDS, Severity } from "security-hub-scanner";
 
 // Read at runtime so `--version` can never drift from the published package.json
@@ -50,6 +53,7 @@ export function run(argv: string[]): void {
     .option("--baseline <file>", "hide the findings listed in this baseline file (default: .security-hub-baseline.json in the project, when there is one)")
     .option("--no-baseline", "report existing findings too, even if the project has a baseline")
     .option("--prompts", "with --format json: add the \"fix with AI\" prompt to every finding")
+    .option("--cache", "reuse the last result when no file in the project has changed (kept in the temp folder; for hooks that scan after every edit)")
     .action((targetPath: string, opts) => {
       const format = opts.format;
       if (!["text", "json", "sarif", "html", "markdown", "github", "prompt"].includes(format)) {
@@ -79,6 +83,7 @@ export function run(argv: string[]): void {
         config: opts.config,
         baseline: opts.baseline,
         prompts: opts.prompts ? true : undefined,
+        cache: opts.cache ? true : undefined,
       });
       process.exitCode = exitCode;
     });
@@ -139,6 +144,33 @@ export function run(argv: string[]): void {
     .option("--stop", "stop and clean up the lab instead of starting it")
     .action((name: string | undefined, opts) => {
       process.exitCode = runLab(name, { stop: !!opts.stop });
+    });
+
+  program
+    .command("mcp")
+    .description("Run as an MCP server (stdio) so an AI coding agent (Claude Code, Cursor, VS Code, Windsurf, Cline) can scan, explain and fix as it codes")
+    .option("--root <folder>", "the project folder the tools may read (default: the current folder)")
+    .option("--allow-any-path", "let the tools read folders outside the project folder")
+    .action(async (opts) => {
+      process.exitCode = await runMcp({ root: opts.root, allowAnyPath: !!opts.allowAnyPath });
+    });
+
+  program
+    .command("agent-setup [path]")
+    .description("Connect the scanner to your AI coding agents: MCP server for Claude Code / Cursor / VS Code, instructions in AGENTS.md and a Cursor rule, and a Claude Code hook that stops the agent from finishing with high findings. Shows the changes; writes nothing without --write")
+    .option("--write", "write the files (default: only show what would change)")
+    .option("--only <target>", "only this target (repeatable): claude | cursor | vscode | agents-md | hook", collect, [])
+    .action((targetPath: string | undefined, opts) => {
+      process.exitCode = runAgentSetup(targetPath ?? ".", { write: !!opts.write, only: opts.only });
+    });
+
+  program
+    .command("probe <url>")
+    .description("Check your DEPLOYED site from the outside: keys in the JavaScript bundles, Supabase tables or Firebase data the public key can read, exposed .env / .git / source maps, CORS, headers and cookies. GET requests only; for sites you own")
+    .option("--i-own-this", "confirm the site is yours (or you have written permission to test it)")
+    .option("-f, --format <format>", "text | json", "text")
+    .action(async (url: string, opts) => {
+      process.exitCode = await runProbe(url, { iOwnThis: !!opts.iOwnThis, format: opts.format });
     });
 
   program

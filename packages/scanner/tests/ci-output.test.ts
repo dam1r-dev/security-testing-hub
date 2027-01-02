@@ -186,6 +186,15 @@ describe("changedFiles (git)", () => {
     expect(changedFiles(dir, "main").every((f) => path.isAbsolute(f))).toBe(true);
   });
 
+  it("includes edits not committed yet and new untracked files (an agent checking its own work), but not ignored ones", () => {
+    write("src/old.js", VULNERABLE("edited"));
+    write("src/draft.js", VULNERABLE("draft"));
+    write(".gitignore", "build/\n");
+    write("build/out.js", VULNERABLE("built"));
+    const files = changedFiles(dir, "HEAD").map((f) => path.relative(dir, f).split(path.sep).join("/")).sort();
+    expect(files).toEqual([".gitignore", "src/draft.js", "src/old.js"]);
+  });
+
   it("works from a sub-folder of the repository", () => {
     const files = changedFiles(path.join(dir, "src"), "main").map((f) => path.basename(f)).sort();
     expect(files).toEqual(["new.js", "stable.js"]);

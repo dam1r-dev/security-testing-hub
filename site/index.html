@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Security Testing Hub — find the security holes in your AI-written app</title>
 <meta name="description" content="Open-source security scanner for vibe-coded Node.js, Next.js, Supabase and Firebase projects. Free, runs on your machine, shows a 0-100 score and a ready-to-paste fix prompt for your AI assistant." />
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; worker-src 'self'; script-src 'sha256-xcmEdqxEigXZ+OonMScULS8pV1noxNycNdKVCeqxvEY='; base-uri 'none'; form-action 'none'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; worker-src 'self'; script-src 'sha256-ZRGkTDa+sUcfNTekRBtliSZTMyJjUwm3tYNLhcWnn4k='; base-uri 'none'; form-action 'none'" />
 <style>
   :root {
     --bg: #f8fafc; --panel: #ffffff; --text: #0f172a; --muted: #64748b; --line: #e2e8f0; --accent: #0f172a;
@@ -122,9 +122,21 @@
     </div>
   </section>
 
+  <section id="agents">
+    <h2>Inside your AI agent, in review, and after deploy</h2>
+    <p class="sub">The same scanner wherever the code is written, reviewed and shipped. New in 0.12.0.</p>
+    <pre class="code" data-copy="npx security-hub agent-setup . --write"><button type="button">Copy</button><code>npx security-hub agent-setup . --write   # Claude Code, Cursor, VS Code: MCP server + rules + hook</code></pre>
+    <pre class="code" data-copy="npx security-hub probe https://your-app.example --i-own-this"><button type="button">Copy</button><code>npx security-hub probe https://your-app.example --i-own-this   # check the live site from outside</code></pre>
+    <div class="grid3" style="margin-top:16px">
+      <div class="card"><h3>Your agent checks its own work</h3><p>An MCP server gives Claude Code, Cursor and Copilot a <code>scan</code> tool. A Claude Code hook sends the agent back when the files it just changed have a high or critical finding.</p></div>
+      <div class="card"><h3>One-click fixes in the pull request</h3><p>The GitHub Action posts a suggestion you apply with <em>Commit suggestion</em>: bound SQL parameters, a JWT expiry, a CORS origin, escaping.</p></div>
+      <div class="card"><h3>The deployed site, from outside</h3><p><code>probe</code> looks for keys in your JavaScript bundles, Supabase tables the public key can read, open Firebase, exposed <code>.env</code> and <code>.git</code>. Read-only, at most 80 requests, only for sites you own.</p></div>
+    </div>
+  </section>
+
   <section id="rules">
     <h2>What it finds</h2>
-    <p class="sub">44 rules, built around what actually goes wrong in AI-generated projects: Express, Next.js (with Server Actions), SvelteKit, Remix, Nuxt, tRPC and Hono, Flask, FastAPI, Django, PHP, Go (net/http, gin, echo, fiber) and Java (Spring, Servlets), plus Supabase and Firebase.</p>
+    <p class="sub">45 rules, built around what actually goes wrong in AI-generated projects: Express, Next.js (with Server Actions), SvelteKit, Remix, Nuxt, tRPC and Hono, Flask, FastAPI, Django, PHP, Go (net/http, gin, echo, fiber) and Java (Spring, Servlets), plus Supabase and Firebase.</p>
     <div class="rules" id="ruleList"></div>
   </section>
 
@@ -182,7 +194,7 @@
     'Insecure role assignment', 'Insecure file upload', 'Username enumeration', 'Code injection', 'Open redirect', 'NoSQL injection',
     'Insecure deserialization', 'XXE', 'Hard-coded secrets (keys, .env, service accounts)', 'Supabase Row Level Security', 'Supabase auth misuse', 'Firebase rules',
     'Insecure CORS', 'Insecure JWT use', 'No rate limit on sign-in', 'Secrets in public folders', 'Vulnerable dependencies (optional)',
-    'Mass assignment', 'Sensitive data in responses (Java)', 'Prototype pollution', 'Webhook without signature check', 'Login token in browser storage', 'Debug mode left on', 'Unsafe GitHub Actions workflow', 'Container running as root', 'Prompt injection', 'Unsafe use of model output', 'AI tools with too much power', 'Backdoored AI agent rules', 'Hallucinated packages (slopsquatting)',
+    'Mass assignment', 'Sensitive data in responses (Java)', 'Prototype pollution', 'Webhook without signature check', 'Login token in browser storage', 'Debug mode left on', 'Unsafe GitHub Actions workflow', 'Container running as root', 'Prompt injection', 'Unsafe use of model output', 'AI tools with too much power', 'Backdoored AI agent rules', 'Hallucinated packages (slopsquatting)', 'Prices set by the buyer',
     'Weak cryptography', 'Insecure cookie', 'Certificate verification off', 'Regex injection (ReDoS)',
     'Debug endpoint exposed', 'Security headers not set'];
   var SEVERITIES = ['critical', 'high', 'medium', 'low'];

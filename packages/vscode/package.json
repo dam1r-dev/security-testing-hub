@@ -2,12 +2,12 @@
   "name": "security-hub-vscode",
   "displayName": "Security Testing Hub",
   "description": "Shows the findings of Security Testing Hub (SQL injection, XSS, secrets, access control, Supabase / Firebase rules...) in the Problems panel, with a score and a ready-to-paste fix prompt for your AI assistant.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "dam1r-dev",
   "license": "MIT",
   "private": true,
   "engines": {
-    "vscode": "^1.85.0"
+    "vscode": "^1.90.0"
   },
   "categories": ["Linters", "Other"],
   "keywords": ["security", "sast", "vulnerability", "supabase", "nextjs"],
@@ -35,14 +35,14 @@
       "properties": {
         "securityHub.command": {
           "type": "string",
-          "default": "npx --yes security-hub@latest",
+          "default": "npx --yes security-hub@0.12.0",
           "scope": "machine",
-          "markdownDescription": "The command that runs the scanner (`scan <folder> --format json --prompts` is appended). Machine-wide on purpose: a workspace cannot change it, so a project cannot make the extension run something else. Use `security-hub` if you installed it globally, or pin a version such as `npx --yes security-hub@0.6.0`."
+          "markdownDescription": "The command that runs the scanner (`scan <folder> --format json --prompts` is appended). Machine-wide on purpose: a workspace cannot change it, so a project cannot make the extension run something else. Use `security-hub` if you installed it globally, or another pinned version. The default is pinned on purpose: `@latest` would run whatever is newest on npm."
         },
         "securityHub.scanOnSave": {
           "type": "boolean",
           "default": false,
-          "description": "Scan again whenever a JavaScript or TypeScript file is saved (the whole project is scanned, so a call into another file is still followed)."
+          "description": "Scan again when a file the scanner reads is saved (JavaScript, TypeScript, Python, PHP, Go, Java, SQL, workflow, Docker and agent config files). The whole project is scanned, so a call into another file is still followed."
         },
         "securityHub.minSeverity": {
           "type": "string",
@@ -55,6 +55,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "package": "npx --yes @vscode/vsce@3 package --no-dependencies",
     "test": "jest"
   },
   "devDependencies": {
