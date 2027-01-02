@@ -4,6 +4,9 @@ Both packages (`security-hub-scanner`, `security-hub`) are released together at 
 
 ## 0.12.0 - 2027-01-02
 
+- `security-hub probe <url> --i-own-this`: checks the deployed site from the outside: keys in the JavaScript bundles, Supabase tables the public
+  anon key can read (column names only, never values), open Firebase databases and buckets, exposed `.env` / `.git` / source maps, CORS
+  with credentials, headers and cookie flags. GET only, at most 80 requests. See docs/probe.md.
 - `security-hub mcp`: an MCP server (stdio, no extra dependencies) with `scan`, `fix_prompt`, `explain_rule`, `list_rules` and
   `audit_dependencies`, limited to the project folder, with invisible Unicode stripped from everything it quotes.
   `security-hub agent-setup` adds it to Claude Code, Cursor and VS Code (pinned), writes agent instructions to `AGENTS.md` and a

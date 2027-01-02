@@ -64,6 +64,7 @@ export { GIT_HARDENING_ARGS, gitEnvironment } from "./git-safe";
 export { parseFile, parseSource, languageForExtension } from "./parsers/ast-parser";
 export { ProjectContext } from "./taint/project";
 export { RULE_IDS } from "./suppress";
+export { findKnownSecrets, redact, KnownSecretMatch } from "./secrets/detect";
 export { CONFIG_FILE_NAME, ConfigError, HubConfig, emptyConfig, loadConfig, parseConfig } from "./config";
 export { BASELINE_FILE_NAME, Baseline, BaselineError, applyBaseline, createBaseline, loadBaseline, parseBaseline, serializeBaseline } from "./baseline";
 export { planFixes, renderPlan, applyPlan, FIXABLE_RULES, FixPlan, FixOptions, ApplyOptions } from "./fix/plan";

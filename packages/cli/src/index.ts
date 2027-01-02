@@ -7,6 +7,7 @@ import { runFix } from "./commands/fix";
 import { runBaseline } from "./commands/baseline";
 import { runMcp } from "./commands/mcp";
 import { runAgentSetup } from "./commands/agent-setup";
+import { runProbe } from "./commands/probe";
 import { RULE_IDS, Severity } from "security-hub-scanner";
 
 // Read at runtime so `--version` can never drift from the published package.json
@@ -159,6 +160,15 @@ export function run(argv: string[]): void {
     .option("--only <target>", "only this target (repeatable): claude | cursor | vscode | agents-md | hook", collect, [])
     .action((targetPath: string | undefined, opts) => {
       process.exitCode = runAgentSetup(targetPath ?? ".", { write: !!opts.write, only: opts.only });
+    });
+
+  program
+    .command("probe <url>")
+    .description("Check your DEPLOYED site from the outside: keys in the JavaScript bundles, Supabase tables or Firebase data the public key can read, exposed .env / .git / source maps, CORS, headers and cookies. GET requests only; for sites you own")
+    .option("--i-own-this", "confirm the site is yours (or you have written permission to test it)")
+    .option("-f, --format <format>", "text | json", "text")
+    .action(async (url: string, opts) => {
+      process.exitCode = await runProbe(url, { iOwnThis: !!opts.iOwnThis, format: opts.format });
     });
 
   program

@@ -37,6 +37,12 @@ tuned for exactly the patterns that show up in "vibe-coded" web apps.
 instructions to `AGENTS.md`, and installs a Claude Code hook that stops the agent from finishing while a high or critical
 finding is left in the files it changed. The agent then scans, fixes and scans again on its own. See [docs/mcp.md](docs/mcp.md).
 
+## Check the deployed site
+
+`npx security-hub probe https://my-app.vercel.app --i-own-this` looks at the running site as a stranger would: keys in the
+JavaScript bundles, Supabase tables the public key can read, open Firebase data, exposed `.env` / `.git` / source maps, CORS and
+headers. GET requests only, nothing printed from your database. See [docs/probe.md](docs/probe.md).
+
 ## What it detects (44 rules)
 
 | Vulnerability | CWE | Analyzer |
