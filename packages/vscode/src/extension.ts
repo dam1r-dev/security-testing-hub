@@ -1,17 +1,17 @@
 import { execFile } from "child_process";
 import * as vscode from "vscode";
-import { Item, Severity, isSeverity, parseReport, splitCommand, statusText, statusTooltip, toItems } from "./report";
+import { DEFAULT_COMMAND, Item, RULES_URL, SCANNED_FILE, Severity, ignoreComment, isSeverity, parseReport, splitCommand, statusText, statusTooltip, toItems } from "./report";
 
 // The editor side: runs the scanner as a program (not inside the editor: the scanner uses a native parser built for plain Node,
 // which the editor's own runtime cannot load), shows what it found in the Problems panel and the status bar, and offers the
 // "copy the fix prompt for my AI assistant" quick fix. Nothing is sent anywhere by this extension.
 
 const SOURCE = "Security Hub";
-const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|sql|rules|env[\w.]*)$/i;
 
 let collection: vscode.DiagnosticCollection;
 let status: vscode.StatusBarItem;
 let running = false;
+let pending: ReturnType<typeof setTimeout> | undefined;
 const prompts = new Map<string, string>(); // diagnostic key -> prompt
 
 function key(uri: vscode.Uri, range: vscode.Range, rule: string): string {
@@ -49,7 +49,7 @@ async function scan(): Promise<void> {
     const configured = settings.get<string>("minSeverity", "low");
     const minimum: Severity = isSeverity(configured) ? configured : "low";
     const stdout = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: "Security Hub: scanning" }, () =>
-      run(settings.get<string>("command", "npx --yes security-hub@latest"), ["scan", ".", "--format", "json", "--prompts"], folder.uri.fsPath),
+      run(settings.get<string>("command", DEFAULT_COMMAND), ["scan", ".", "--format", "json", "--prompts"], folder.uri.fsPath),
     );
     const report = parseReport(stdout);
     const items = toItems(report, folder.uri.fsPath, minimum);
@@ -86,8 +86,26 @@ class FixPromptActions implements vscode.CodeActionProvider {
       if (!prompt) continue;
       const action = new vscode.CodeAction("Security Hub: copy the fix prompt for my AI assistant", vscode.CodeActionKind.QuickFix);
       action.diagnostics = [diagnostic];
+      action.isPreferred = true;
       action.command = { command: "securityHub.copyFixPrompt", title: "Copy the fix prompt", arguments: [prompt] };
       actions.push(action);
+    }
+    for (const diagnostic of context.diagnostics) {
+      if (diagnostic.source !== SOURCE) continue;
+      const rule = String(diagnostic.code);
+      const line = document.lineAt(diagnostic.range.start.line);
+      const comment = ignoreComment(document.fileName, rule, line.text);
+      if (comment) {
+        const ignore = new vscode.CodeAction(`Security Hub: mark as reviewed (security-hub-ignore ${rule})`, vscode.CodeActionKind.QuickFix);
+        ignore.diagnostics = [diagnostic];
+        ignore.edit = new vscode.WorkspaceEdit();
+        ignore.edit.insert(document.uri, new vscode.Position(line.lineNumber, 0), comment);
+        actions.push(ignore);
+      }
+      const explain = new vscode.CodeAction(`Security Hub: what does ${rule} mean?`, vscode.CodeActionKind.QuickFix);
+      explain.diagnostics = [diagnostic];
+      explain.command = { command: "vscode.open", title: "Open the rule", arguments: [vscode.Uri.parse(`${RULES_URL}#${rule}`)] };
+      actions.push(explain);
     }
     void range;
     return actions;
@@ -129,7 +147,13 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     vscode.languages.registerCodeActionsProvider({ scheme: "file" }, new FixPromptActions(), { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }),
     vscode.workspace.onDidSaveTextDocument((document) => {
-      if (vscode.workspace.getConfiguration("securityHub").get<boolean>("scanOnSave", false) && SOURCE_FILE.test(document.fileName)) void scan();
+      if (!vscode.workspace.getConfiguration("securityHub").get<boolean>("scanOnSave", false) || !SCANNED_FILE.test(document.fileName)) return;
+      // several saves in a row (save all, format on save) start one scan
+      if (pending) clearTimeout(pending);
+      pending = setTimeout(() => {
+        pending = undefined;
+        void scan();
+      }, 1500);
     }),
   );
 }
