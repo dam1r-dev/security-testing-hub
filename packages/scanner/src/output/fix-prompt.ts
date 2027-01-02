@@ -388,3 +388,8 @@ export function fenced(content: string): string {
   const fence = "`".repeat(Math.max(3, longest + 1));
   return `${fence}text\n${content}\n${fence}`;
 }
+
+/** How to fix findings of a rule, in general terms (the per-language advice is added per finding by fixPromptFor). */
+export function howToFix(ruleId: VulnerabilityType): string | undefined {
+  return HOW_TO_FIX[ruleId];
+}

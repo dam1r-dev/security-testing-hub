@@ -51,13 +51,13 @@ import { ProjectContext } from "./taint/project";
 import { Coverage, Finding, ScanResult, ScanSummary } from "./types";
 
 export * from "./types";
-export { toSarif, toSarifString, SarifOptions } from "./output/sarif";
+export { toSarif, toSarifString, SarifOptions, ruleInfo } from "./output/sarif";
 export { computeScore, coverageNotes, SecurityScore, ScoreColor } from "./output/score";
 export { toHtml } from "./output/html";
 export { MASCOT_NAME, MASCOT_IMAGE_BASE, mascotDataUri, mascotImageUrl, mascotSay, mascotAlt } from "./output/mascot";
 export { toMarkdown, MARKDOWN_MARKER, MarkdownOptions } from "./output/markdown";
 export { toGithubAnnotations, annotationFor } from "./output/github";
-export { fixPromptFor, toFixPrompt, fenced, FixPromptOptions } from "./output/fix-prompt";
+export { fixPromptFor, toFixPrompt, fenced, FixPromptOptions, howToFix } from "./output/fix-prompt";
 export { filterSummary, FilterOptions, SEVERITY_RANK } from "./filter";
 export { changedFiles } from "./changed";
 export { GIT_HARDENING_ARGS, gitEnvironment } from "./git-safe";

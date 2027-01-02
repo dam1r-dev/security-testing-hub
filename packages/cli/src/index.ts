@@ -5,6 +5,8 @@ import { runLab } from "./commands/lab";
 import { runUi } from "./commands/ui";
 import { runFix } from "./commands/fix";
 import { runBaseline } from "./commands/baseline";
+import { runMcp } from "./commands/mcp";
+import { runAgentSetup } from "./commands/agent-setup";
 import { RULE_IDS, Severity } from "security-hub-scanner";
 
 // Read at runtime so `--version` can never drift from the published package.json
@@ -139,6 +141,24 @@ export function run(argv: string[]): void {
     .option("--stop", "stop and clean up the lab instead of starting it")
     .action((name: string | undefined, opts) => {
       process.exitCode = runLab(name, { stop: !!opts.stop });
+    });
+
+  program
+    .command("mcp")
+    .description("Run as an MCP server (stdio) so an AI coding agent (Claude Code, Cursor, VS Code, Windsurf, Cline) can scan, explain and fix as it codes")
+    .option("--root <folder>", "the project folder the tools may read (default: the current folder)")
+    .option("--allow-any-path", "let the tools read folders outside the project folder")
+    .action(async (opts) => {
+      process.exitCode = await runMcp({ root: opts.root, allowAnyPath: !!opts.allowAnyPath });
+    });
+
+  program
+    .command("agent-setup [path]")
+    .description("Connect the scanner to your AI coding agents: MCP server for Claude Code / Cursor / VS Code, instructions in AGENTS.md and a Cursor rule, and a Claude Code hook that stops the agent from finishing with high findings. Shows the changes; writes nothing without --write")
+    .option("--write", "write the files (default: only show what would change)")
+    .option("--only <target>", "only this target (repeatable): claude | cursor | vscode | agents-md | hook", collect, [])
+    .action((targetPath: string | undefined, opts) => {
+      process.exitCode = runAgentSetup(targetPath ?? ".", { write: !!opts.write, only: opts.only });
     });
 
   program

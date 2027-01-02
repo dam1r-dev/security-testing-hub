@@ -46,6 +46,17 @@ export function changedFiles(directory: string, baseRef: string): string[] {
       );
     }
   }
+  // Edits not committed yet (staged or not) and new files git does not track yet: a developer or an agent checking their
+  // own work before committing. A CI checkout has none, so this changes nothing there.
+  try {
+    const pending = [
+      ...diff("HEAD"),
+      ...git(topLevel, ["ls-files", "--others", "--exclude-standard", "-z"]).split("\0").filter((name) => name !== ""),
+    ];
+    names = [...new Set([...names, ...pending])];
+  } catch {
+    // a repository without commits yet: nothing to add
+  }
   // Report paths the way the caller spells them: git prints the real path of the repository
   // (/private/var/... on macOS, a long Windows name), the caller may have given a symlink or a short name.
   let root = topLevel;

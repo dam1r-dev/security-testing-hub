@@ -31,6 +31,12 @@ response bodies, `exec()` with interpolated input) because that's what's
 common in training data. This tool is a fast, local pre-commit/CI check
 tuned for exactly the patterns that show up in "vibe-coded" web apps.
 
+## Inside your AI agent (MCP)
+
+`npx security-hub agent-setup --write` connects the scanner to Claude Code, Cursor and VS Code as an MCP server, adds
+instructions to `AGENTS.md`, and installs a Claude Code hook that stops the agent from finishing while a high or critical
+finding is left in the files it changed. The agent then scans, fixes and scans again on its own. See [docs/mcp.md](docs/mcp.md).
+
 ## What it detects (44 rules)
 
 | Vulnerability | CWE | Analyzer |

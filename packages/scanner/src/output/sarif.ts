@@ -314,3 +314,8 @@ export function toSarif(results: ScanResult[], options: SarifOptions = {}) {
 export function toSarifString(results: ScanResult[], options: SarifOptions = {}): string {
   return JSON.stringify(toSarif(results, options), null, 2);
 }
+
+/** The name, one-line description and reference page of a rule. */
+export function ruleInfo(ruleId: VulnerabilityType): { name: string; description: string; helpUri: string } | undefined {
+  return RULE_DESCRIPTIONS[ruleId];
+}

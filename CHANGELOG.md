@@ -4,6 +4,11 @@ Both packages (`security-hub-scanner`, `security-hub`) are released together at 
 
 ## 0.12.0 - 2027-01-02
 
+- `security-hub mcp`: an MCP server (stdio, no extra dependencies) with `scan`, `fix_prompt`, `explain_rule`, `list_rules` and
+  `audit_dependencies`, limited to the project folder, with invisible Unicode stripped from everything it quotes.
+  `security-hub agent-setup` adds it to Claude Code, Cursor and VS Code (pinned), writes agent instructions to `AGENTS.md` and a
+  Cursor rule, and a Claude Code Stop hook that sends the agent back while high / critical findings remain. See docs/mcp.md.
+- `--changed-since` also counts edits not committed yet and new untracked files.
 - Five new rules (44 in all) for applications built on language models and for AI coding agents, after the OWASP Top 10 for LLM
   Applications (2026) and this year's attacks on agents: `prompt-injection` (request input in the system prompt; high when the model
   has tools), `insecure-llm-output` (the model's answer run as code, a shell command or SQL, used as a path, or put into a chat UI as
